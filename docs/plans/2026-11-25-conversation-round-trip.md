@@ -7,7 +7,8 @@ tagged properties, matching LEC, apart from one class it can't find (see step 2)
 byte checks pass on all 13 packages, and both hosts play in game. Step 4 is done: every
 stored offset is found and moved, on all 13 packages, and both hosts play in game with
 their stale offsets corrected. Step 5 is done: both cases' edits run as coredcc commands,
-and undo and redo exactly. Step 6 is next.
+and undo and redo exactly. Step 6 is done: every export of the 10 vanilla packages is
+written back from the schemas byte-equal, the builder's classes included. Step 7 is next.
 
 ## Goal
 
@@ -142,6 +143,9 @@ On the two hosts and their `_LOC_INT` templates:
   `BioDialogNode`). Transient members such as `SeqVarLink.CachedProperty` are skipped.
   Immutable structs (`Color`, `Vector`, `Guid`) are known from their struct flags.
 - **`Package`** is intrinsic: no class package defines it, and LEC gives it class index 0.
+- **Tags** (measured in step 6): a `ClassProperty` or `ComponentProperty` tag records the
+  type `ObjectProperty`. Vanilla lists are in member link order: a class's own members,
+  then its parent's.
 
 ## Design choices
 
@@ -387,11 +391,53 @@ On the two hosts and their `_LOC_INT` templates:
       `Runtime`.
 6. **Write tagged properties** from the schemas. Check: every vanilla export of the
    builder's classes in both hosts re-serialises byte-equal.
+
+   **Done 2026-11-26:**
+    - **The writer** (`ue3/property_writer.h`) takes only values from its input. Each
+      tag is built from the schema: name, type, size, struct or enum name, and its place.
+      So writing what the reader read tests the schema, not a copy.
+    - **Order:** a class's own members in link order, then its parent's, as binary
+      structs are; a static array's elements by index. Every vanilla list is in this
+      order.
+    - **Tag types:** a `ClassProperty` or `ComponentProperty` records itself as an
+      `ObjectProperty`. Those were the only two misses on the first run.
+    - **Native-only classes** (`StaticMesh`; `StructDef::nativeOnly`) have no script, so
+      a scalar property they lack is written as its tag recorded it, and the list keeps
+      its order. One export in `204Gth` needs this. A script class's unknown property is
+      still an error.
+    - **`melevel reserialise <package> [--built <built>]`** writes every export's list
+      and compares the bytes. Where they differ it reads the written data back, and an
+      export with the same values in another order counts as reordered
+      (`ue3::sameValues`). With `--built`, it names the classes the builder added or
+      changed.
+    - **Results** (`tools/check_properties.py`, ctest `le3_properties_reserialise`):
+        - all 10 vanilla packages, 41,023 exports, byte-equal;
+        - in each built level, LEC's 63 new objects whose order differs read back with
+          the same values; the rest are byte-equal, apart from one below;
+        - **LEC writes `ObjName` on its `Node_Data_Sequence`,** a property the cooked
+          `Engine.Sequence` schema lacks: it is editor-only, so cooking strips it, and no
+          vanilla `Sequence` has it. The writer can't write it, so `reserialise` writes
+          that export without it and compares the rest by value. The test accepts only
+          extras listed in `tests/le3_packages.json` (`knownExtraProperties`), and fails
+          without the entry;
+        - the builder's 14 classes over the vanilla packages, all byte-equal: for example
+          72 `BioConversation`s, 2,645 `BioEvtSysTrackVOElements`, 2,619
+          `BioSeqEvt_ConvNode`s and 2,643 `SeqAct_Interp`s. The conversation's own
+          classes occur only in the `_LOC_INT` packages, so the check counts over every
+          vanilla package and fails a class with no vanilla export.
+    - **Not written:** the 1 export per 405Engineering copy the reader can't read
+      (`BioSeqAct_GiveMissionXP`, step 2), and class exports, which have no list.
+    - **The checks can fail:** writing every Int one too high made all of LEC's
+      reordered objects differ by value, naming the property.
+    - **`test_ue3_property_writer`** covers each kind of tag against hand-made bytes, the
+      order, the refusals, a native-only class, the name lookup and `sameValues`.
+    - **Not yet:** a property command. Setting properties is still replacing data (step
+      5); step 7 builds the data with this writer.
 7. **The conversation writer:** everything in "What the builder does", from the same spec,
    with the same checks against the spec and the host. Then compare with step 0's
    baselines export by export: same paths and classes, equal property values, object
    references compared by path. Expected differences: property order, the fixed offsets,
-   and compression.
+   compression, and the editor-only `ObjName` that LEC sets on the node sequence (step 6).
 8. **Paths the cases don't cover:** a node with no bool, no diagnostics, given face sets,
    `REPLY_AUTOCONTINUE`, and a skippable entry. Each is built by both tools from a small
    spec and compared as in step 7, or dropped from the writer and from the spec.

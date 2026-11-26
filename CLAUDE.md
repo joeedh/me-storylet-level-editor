@@ -74,6 +74,8 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
       (`Package::writeUncompressed`). `offsets.h` finds the file offsets stored in
       export data (bulk data, the shader cache), which the writer sets from each export's
       new position; a class not known to be free of them stops the write.
+      `property_writer.h` writes a tagged list back, building each tag from the schema
+      (`sameValues` in `properties.h` compares two lists by value).
       `Package`'s edits (add a name, import or export, replace an export's data) each
       have an exact inverse. `package_diff.h` finds the edits between a package and one
       built from it.
@@ -89,8 +91,9 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
       corrected, and checks the result against the source; `--shift` first adds a name
       and an empty export so that every export's data moves. `replay` rebuilds a built
       package from its source through the editor, then undoes and redoes every edit,
-      checking each result. Commands that write a package refuse a path inside a game
-      install (`cli/load.h`).
+      checking each result. `reserialise` writes every export's properties back from the
+      schemas and compares them. Commands that write a package refuse a path inside a
+      game install (`cli/load.h`).
 - `extern/coredcc/`: coredcc as a submodule, pinned to a commit. Its own submodule is
   litestl. Clone with `--recursive`, or run `git submodule update --init --recursive`.
 - `tests/`: one executable per test on litestl's harness (`test_init`, `test_assert`,
@@ -100,11 +103,13 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
   `std::from_chars`, never anything that reports failure by throwing.
 - Our targets build with `/W4 /WX`.
 - **Tests that read game files** (`le3_reader_matches_lec`, `le3_offsets_match_lec`,
-  `le3_resave_round_trip`, `le3_edits_replay`) are registered only when
+  `le3_resave_round_trip`, `le3_properties_reserialise`, `le3_edits_replay`) are
+  registered only when
   `MELEVEL_LE3_DIR` (a CMake cache variable, or the environment at configure time) names
   the LE3 game folder and `build/dumps/` holds the exporter's dumps of the packages in
   `tests/le3_packages.json`. `tools/compare_dumps.py`, `tools/compare_offsets.py`,
-  `tools/check_resave.py` and `tools/check_replay.py` run them. Tests that need a
+  `tools/check_resave.py`, `tools/check_properties.py` and `tools/check_replay.py` run
+  them. Tests that need a
   package without the game use `tests/hand_made_package.h`.
 
 ### Build and test

@@ -1,6 +1,8 @@
 #include "ue3/properties.h"
 
+#include <algorithm>
 #include <cstring>
+#include <utility>
 
 namespace ue3 {
 
@@ -398,6 +400,87 @@ Result<size_t> prefixEnd(const Package &package, size_t i, const StructDef &def)
 }
 
 } // namespace
+
+namespace {
+
+bool sameName(NameRef a, NameRef b)
+{
+  return a.index == b.index && a.number == b.number;
+}
+
+bool sameValue(const Value &a, const Value &b, std::string *where);
+
+bool sameList(const std::vector<Property> &a, const std::vector<Property> &b, bool ordered,
+              std::string *where)
+{
+  auto key = [](const Property &p) {
+    std::string k;
+    for (char c : p.name) {
+      k += (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : c;
+    }
+    return std::make_pair(k, p.arrayIndex);
+  };
+  std::vector<const Property *> x, y;
+  for (const Property &p : a) {
+    x.push_back(&p);
+  }
+  for (const Property &p : b) {
+    y.push_back(&p);
+  }
+  if (!ordered) {
+    auto less = [&](const Property *l, const Property *r) { return key(*l) < key(*r); };
+    std::stable_sort(x.begin(), x.end(), less);
+    std::stable_sort(y.begin(), y.end(), less);
+  }
+  if (x.size() != y.size()) {
+    if (where) {
+      *where = std::to_string(x.size()) + " properties, not " + std::to_string(y.size());
+    }
+    return false;
+  }
+  for (size_t k = 0; k < x.size(); k++) {
+    if (key(*x[k]) != key(*y[k]) || x[k]->type != y[k]->type ||
+        !sameValue(x[k]->value, y[k]->value, where)) {
+      if (where) {
+        *where = x[k]->name + (where->empty() ? "" : "." + *where);
+      }
+      return false;
+    }
+  }
+  return true;
+}
+
+bool sameValue(const Value &a, const Value &b, std::string *where)
+{
+  if (a.kind != b.kind || a.i != b.i || !sameName(a.name, b.name) || !(a.str == b.str) ||
+      a.raw != b.raw || a.items.size() != b.items.size() || a.immutable != b.immutable ||
+      a.structName != b.structName) {
+    return false;
+  }
+  if (std::memcmp(&a.f, &b.f, sizeof a.f) != 0) {
+    return false;
+  }
+  for (size_t k = 0; k < a.items.size(); k++) {
+    if (!sameValue(a.items[k], b.items[k], where)) {
+      if (where) {
+        *where = "[" + std::to_string(k) + "]" + (where->empty() ? "" : "." + *where);
+      }
+      return false;
+    }
+  }
+  return sameList(a.props, b.props, a.immutable, where);
+}
+
+} // namespace
+
+bool sameValues(const std::vector<Property> &a, const std::vector<Property> &b,
+                std::string *where)
+{
+  if (where) {
+    where->clear();
+  }
+  return sameList(a, b, false, where);
+}
 
 Result<size_t> propertiesStart(const Package &package, size_t i, Schemas &schemas)
 {

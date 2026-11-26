@@ -10,6 +10,7 @@ melevel_library(ue3
     package_edit.cc
     package_write.cc
     properties.cc
+    property_writer.cc
     reader.cc
     result.cc
     schema.cc

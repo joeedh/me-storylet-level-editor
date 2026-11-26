@@ -89,6 +89,9 @@ struct StructDef {
   /** "Package.Outer.Name", as an import would name it. */
   std::string path;
   bool isClass = false;
+  /** Defined in native code only (`Core.Package`, `Engine.StaticMesh`, ...): its tags alone
+   *  describe most of its properties. */
+  bool nativeOnly = false;
   uint32_t structFlags = 0;
   const StructDef *super = nullptr;
   std::vector<std::unique_ptr<PropDef>> members;

@@ -105,6 +105,16 @@ constexpr uint64_t ClassDefaultObject = 0x200;
 constexpr uint64_t HasStack = 0x0200000000000000ull;
 } // namespace ObjectFlags
 
+/**
+ * Whether two lists hold the same values: the same properties, in any order for a tagged
+ * list and in order for a binary struct, with equal tag types and values. Where the bytes
+ * lie, tag sizes and name references of the tags themselves are ignored; a Name value's
+ * reference isn't, since both lists come from one package's table. On a difference,
+ * `where` says which property.
+ */
+bool sameValues(const std::vector<Property> &a, const std::vector<Property> &b,
+                std::string *where = nullptr);
+
 /** Reads export `i` (0-based) of `package`. */
 Result<ExportProperties> readExportProperties(const Package &package, size_t i,
                                               Schemas &schemas);

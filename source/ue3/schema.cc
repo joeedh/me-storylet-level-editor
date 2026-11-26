@@ -303,6 +303,7 @@ Result<const StructDef *> Schemas::intrinsic(const std::string &path)
   def->name = path.substr(path.rfind('.') + 1);
   def->path = path;
   def->isClass = true;
+  def->nativeOnly = true;
   def->super = super.value();
   if (key == "engine.fracturedstaticmesh") {
     auto inner = std::make_unique<PropDef>();

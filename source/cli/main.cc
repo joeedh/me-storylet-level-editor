@@ -45,6 +45,7 @@ constexpr Command kCommands[] = {
     {"dump", dump},
     {"offsets", offsets},
     {"replay", replay},
+    {"reserialise", reserialise},
     {"resave", resave},
 };
 
