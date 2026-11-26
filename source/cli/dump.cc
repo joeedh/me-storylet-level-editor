@@ -3,9 +3,9 @@
 
 #include "cli/commands.h"
 #include "cli/dump_properties.h"
+#include "cli/load.h"
 
 #include "ue3/file.h"
-#include "ue3/oodle.h"
 #include "ue3/package.h"
 #include "ue3/schema.h"
 #include "ue3/sha256.h"
@@ -205,47 +205,25 @@ int dump(const Args &args)
   if (args.positional.size() != 1) {
     return printError("usage: melevel dump <package> [--game <LE3 game dir>] [--out <file>]");
   }
-  std::filesystem::path path = std::filesystem::path(
-      std::u8string(args.positional[0].begin(), args.positional[0].end()));
-  auto file = readFile(path);
-  if (!file.ok()) {
-    return printError(file.error().message());
+  auto loaded = loadPackage(args, args.positional[0]);
+  if (!loaded.ok()) {
+    return printError(loaded.error().message());
   }
-  std::vector<uint8_t> bytes = std::move(file).value();
-  std::string fileHash = hexBytes(sha256(bytes));
-  size_t fileSize = bytes.size();
-
-  std::optional<Oodle> oodle;
-  std::optional<std::filesystem::path> game = gameDir(args);
-  if (game) {
-    auto loaded = Oodle::load(Oodle::dllIn(*game));
-    if (!loaded.ok()) {
-      return printError(loaded.error().message());
-    }
-    oodle = std::move(loaded).value();
-  }
-  auto package = Package::read(std::move(bytes), oodle ? &*oodle : nullptr);
-  if (!package.ok()) {
-    std::string message = package.error().message();
-    if (!oodle) {
-      message += " (a compressed package needs --game, or MELEVEL_LE3_DIR, for Oodle)";
-    }
-    return printError(Error(message).within(args.positional[0]).message());
-  }
-  const Package &p = package.value();
+  const LoadedPackage &l = loaded.value();
+  const Package &p = l.package;
   // Properties need the script packages' schemas, so the game folder.
   std::optional<Schemas> schemas;
-  if (game) {
-    schemas.emplace(*game, &*oodle);
+  if (l.game) {
+    schemas.emplace(*l.game, &*l.oodle);
   }
 
   JsonWriter w;
   w.beginObject();
   w.key("tool").string(toolVersion());
   w.key("file").beginObject();
-  w.key("name").string(pathText(path.filename()));
-  w.key("size").integer(int64_t(fileSize));
-  w.key("sha256").string(fileHash);
+  w.key("name").string(pathText(l.path.filename()));
+  w.key("size").integer(int64_t(l.fileSize));
+  w.key("sha256").string(l.sha256);
   w.endObject();
   w.key("game").string("LE3");
   header(w, p.header);

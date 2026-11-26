@@ -1,5 +1,6 @@
 melevel_test(test_ue3_result SOURCES ue3/test_result.cc DEPS ue3)
 melevel_test(test_ue3_reader SOURCES ue3/test_reader.cc DEPS ue3)
+melevel_test(test_ue3_writer SOURCES ue3/test_writer.cc DEPS ue3)
 
 # The CLI. With a PASS_REGULAR_EXPRESSION CTest ignores the exit code, so the failing
 # exit of an unknown command is its own test.
@@ -26,6 +27,11 @@ if(MELEVEL_LE3_DIR AND EXISTS "${MELEVEL_LE3_DIR}/BioGame" AND EXISTS "${MELEVEL
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/compare_dumps.py"
       --melevel $<TARGET_FILE:melevel> --game "${MELEVEL_LE3_DIR}" --dumps "${MELEVEL_DUMPS}"
       --scratch "${CMAKE_CURRENT_BINARY_DIR}/le3_dumps/$<CONFIG>")
+  add_test(NAME le3_resave_unchanged
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_resave.py"
+      --melevel $<TARGET_FILE:melevel> --game "${MELEVEL_LE3_DIR}"
+      --build "${PROJECT_SOURCE_DIR}/build"
+      --scratch "${CMAKE_CURRENT_BINARY_DIR}/le3_resave/$<CONFIG>")
 else()
   message(STATUS "melevel: no game-file tests (set MELEVEL_LE3_DIR, and have the dumps in "
                  "${MELEVEL_DUMPS})")

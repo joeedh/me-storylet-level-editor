@@ -69,10 +69,14 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
       tables; `reader.h` is a bounds-checked reader whose first error sticks; `oodle.h`
       loads the game's DLL. `schema.h` builds classes and structs from the script
       packages' exports (and lists the native-only classes); `properties.h` reads an
-      export's tagged properties with them.
+      export's tagged properties with them. `writer.h` is the reader's counterpart, and
+      `package_write.cc` writes a package back uncompressed
+      (`Package::writeUncompressed`).
     - `cli/`: `melevel`. Every command prints one JSON document; errors are
       `{"error": {"message": ...}}` with exit code 1. `--out <file>` writes the result
-      to a file instead. `dump` uses the keys of `me-gamedata-export`'s dump.
+      to a file instead. `dump` uses the keys of `me-gamedata-export`'s dump. `resave`
+      writes a package back unchanged and checks the result against the source. Commands
+      that write a package refuse a path inside a game install (`cli/load.h`).
 - `extern/coredcc/`: coredcc as a submodule, pinned to a commit. Its own submodule is
   litestl. Clone with `--recursive`, or run `git submodule update --init --recursive`.
 - `tests/`: one executable per test on litestl's harness (`test_init`, `test_assert`,
@@ -81,10 +85,11 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
   user's decision, 2026-11-25). Use the `error_code` overloads of `std::filesystem` and
   `std::from_chars`, never anything that reports failure by throwing.
 - Our targets build with `/W4 /WX`.
-- **Tests that read game files** (`le3_reader_matches_lec`) are registered only when
-  `MELEVEL_LE3_DIR` (a CMake cache variable, or the environment at configure time) names
-  the LE3 game folder and `build/dumps/` holds the exporter's dumps of the packages in
-  `tests/le3_packages.json`. `tools/compare_dumps.py` runs the comparison.
+- **Tests that read game files** (`le3_reader_matches_lec`, `le3_resave_unchanged`) are
+  registered only when `MELEVEL_LE3_DIR` (a CMake cache variable, or the environment at
+  configure time) names the LE3 game folder and `build/dumps/` holds the exporter's dumps
+  of the packages in `tests/le3_packages.json`. `tools/compare_dumps.py` and
+  `tools/check_resave.py` run them.
 
 ### Build and test
 

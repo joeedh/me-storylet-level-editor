@@ -32,5 +32,6 @@ std::optional<std::filesystem::path> gameDir(const Args &args);
 
 int version(const Args &args);
 int dump(const Args &args);
+int resave(const Args &args);
 
 } // namespace melevel::cli

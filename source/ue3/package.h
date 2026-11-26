@@ -168,6 +168,25 @@ public:
   std::vector<uint8_t> image;
   size_t fileSize = 0;
 
+  /**
+   * The package as an uncompressed file: the header with the compression flag, type and
+   * chunks cleared, then the name, import, export and dependency tables, then every
+   * export's data in table order. Counts and offsets are recomputed, and the header size
+   * and import/export GUID offset are where the export data starts, as in the game's files.
+   *
+   * Bytes in the image after the last export's data aren't written (`trailingBytes`).
+   * Offsets recorded inside export data aren't fixed yet, so a write that would move any
+   * export's data fails; so does a package with a thumbnail table, import or export GUIDs,
+   * or more than one generation, which LE3's packages don't have.
+   */
+  Result<std::vector<uint8_t>> writeUncompressed() const;
+
+  /**
+   * Bytes in the image past the tables and every export's data, which `writeUncompressed`
+   * drops. In a file LEC saved they are its "LECL" tag.
+   */
+  size_t trailingBytes() const;
+
   /** Export `i`'s data (0-based). */
   std::span<const uint8_t> exportData(size_t i) const;
 

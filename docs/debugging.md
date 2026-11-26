@@ -34,11 +34,14 @@ took real effort to find, or when you learn a diagnostic technique worth reusing
 - **Fix:** run the dev shell from PowerShell, as coredcc's CLAUDE.md advises.
 - **How to spot it next time:** a build that prints no `[n/m]` progress lines.
 
-### PowerShell's Set-Content adds a byte order mark
+### Windows PowerShell adds a byte order mark
 
 - **Symptom:** a source file edited with `Set-Content -Encoding utf8` in Windows
-  PowerShell 5.1 started with the bytes `EF BB BF`.
-- **Cause:** Windows PowerShell's `utf8` encoding writes a BOM.
-- **Fix:** edit files with the editor tools or Python, not `Set-Content`. Strip a BOM
-  that got in.
+  PowerShell 5.1 started with the bytes `EF BB BF`. Separately, `melevel ... | python -c
+  "json.load(sys.stdin)"` failed with "Unexpected UTF-8 BOM".
+- **Cause:** Windows PowerShell's `utf8` encoding writes a BOM, and a pipe between two
+  native programs re-encodes the text, adding one. melevel's own output has none.
+- **Fix:** edit files with the editor tools or Python, not `Set-Content`, and strip a BOM
+  that got in. To read melevel's JSON, use `--out <file>`, or run the pipe from Git Bash
+  or inside the Python script (as `tools/` does with `subprocess`).
 - **How to spot it next time:** `head -c 3 <file> | xxd`.

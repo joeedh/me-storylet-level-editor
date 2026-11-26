@@ -3,6 +3,9 @@
   "knownUnread": [
     {"class": "SFXGameContentLiveKismet.BioSeqAct_GiveMissionXP", "why": "Defined only inside another level (LEC's database says BioD_End002_NP.pcc), not in a script package, so finding it would need an index of every package in the install."}
   ],
+  "resaveMatches": [
+    {"resaveOf": "talitalks-run1.json", "file": "{build}/baselines/talitalks/uncompressed/BioD_Nor_405Engineering.pcc", "withoutTrailing": 12, "why": "LEC's uncompressed save of the same package; it appends a 12-byte LECL tag that melevel doesn't write."}
+  ],
   "packages": [
     {"dump": "vanilla-405Engineering.json", "package": "{game}/BioGame/DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc"},
     {"dump": "vanilla-405Engineering_LOC_INT.json", "package": "{game}/BioGame/DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering_LOC_INT.pcc"},

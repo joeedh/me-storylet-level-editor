@@ -3,7 +3,8 @@
 Status: pressure-tested and revised, 2026-11-25 (see "Review"). Steps 0 and 1 are done:
 the game loads an uncompressed level, and the dump settled which classes store file
 offsets. Step 2 is done: melevel reads the container, the tables and every export's
-tagged properties, matching LEC, apart from one class it can't find (see step 2).
+tagged properties, matching LEC, apart from one class it can't find (see step 2). Step 3's
+byte checks pass on all 13 packages; its in-game check is pending.
 
 ## Goal
 
@@ -243,6 +244,27 @@ On the two hosts and their `_LOC_INT` templates:
 3. **Write a package back unchanged,** uncompressed. Check:
     - each export's data, the name table and the import table equal the source's;
     - in game, both hosts still load and their usual talk plays.
+    - **The bytes, done 2026-11-25:** `Package::writeUncompressed`
+      (`source/ue3/package_write.cc`) writes from the parsed tables, not by copying the
+      image: the header with the compression fields cleared, the four tables, then the
+      export data in table order, with counts and offsets recomputed. The header size and
+      the import/export GUID offset are where the export data starts, as in every game
+      file measured.
+        - `melevel resave <package> <output>` writes it, reads the file back, and compares
+          it with the source: the header field by field, the name, import, export and
+          dependency tables byte for byte, and every export's data. All 13 packages
+          pass (ctest `le3_resave_unchanged`, `tools/check_resave.py`, 2–4 s).
+        - Independently, melevel's resave of Tali's compressed baseline is byte-equal to
+          LEC's uncompressed save of it, without the 12-byte `LECL` tag LEC appends.
+          melevel drops that tag when resaving LEC's file, and reports it.
+        - A write that would move any export's data fails, since offsets inside export
+          data aren't fixed until step 4. So does a package with a thumbnail table, import or
+          export GUIDs, or more than one generation: none of the 13 has them.
+        - `resave` refuses to write over its input, or anywhere inside a game install (a
+          folder above the output holding both `BioGame` and `Binaries`). The test checks
+          both refusals on a fake install.
+    - **In game: pending.** melevel's resaves of both vanilla hosts are in
+      `build/resave/hosts/`.
     - **LE2, if cheap:** read and write back one LE2 level the LE2 route will use, with
       the same byte checks. The study's ME2 route needs LE2 writes early. Not needed to
       finish this milestone.
@@ -291,8 +313,22 @@ On the two hosts and their `_LOC_INT` templates:
 - LE1, LE2 conversations and conditionals. LE2 reading and writing may start (step 3).
 - Voiced lines, cinematics, and the visit query.
 - Writing compressed packages: step 0 showed they aren't needed.
-- The scene format's new needs (several speakers, gendered text, conditions on links):
-  the writer reads today's spec here, and the scene format extends it later.
+- The scene format's new needs: the writer reads today's `conversation-spec.json`
+  (version 1) here. The study's scene format (study
+  `docs/plans/2026-11-25-scene-format.md`, `c03c77d`) replaces it afterwards with
+  `conversation-graph.json` (version 2):
+    - The study lowers scenes itself: silent entries and auto-continue replies arrive
+      in the graph, so the writer allocates no ids. This replaces step 0's speaker
+      research proposal that the writer add them.
+    - Checks sit on nodes, and bools, transitions and diagnostics only on nodes that
+      play.
+    - The graph groups conversations by host level, so each level is built once.
+    - Two features wait on this tool: a voice speaker (an invisible actor added to the
+      host level, tagged `mod_<overlay>_<speaker>`) and gendered text (the TLK's female
+      section). The study session reports that the user said yes to both, after
+      milestone 1 (2026-11-25): the voice speaker spawned from Kismet at run time, with
+      an in-game test that the game finds a speaker spawned that way; gendered text with
+      this tool's TLK writer. Not yet confirmed in this repo's session.
 
 ## Open questions
 

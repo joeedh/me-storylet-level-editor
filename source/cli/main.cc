@@ -41,6 +41,7 @@ struct Command {
 constexpr Command kCommands[] = {
     {"version", version},
     {"dump", dump},
+    {"resave", resave},
 };
 
 std::string commandList()
