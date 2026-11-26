@@ -243,10 +243,12 @@ int addConversation(const Args &args)
     differences(w, "differ", vsLike->differ);
     w.endObject();
   }
-  w.key("ok").boolean(specProblems.value().empty() && hostProblems.value().empty() && undoes &&
-                      redoes);
+  // A level that fails a check stays in the output folder, for inspection; the exit says so.
+  bool ok = specProblems.value().empty() && hostProblems.value().empty() && undoes && redoes;
+  w.key("ok").boolean(ok);
   w.endObject();
-  return printResult(args, w.take());
+  int code = printResult(args, w.take());
+  return ok ? code : 1;
 }
 
 } // namespace melevel::cli

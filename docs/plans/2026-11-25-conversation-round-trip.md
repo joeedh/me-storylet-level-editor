@@ -452,6 +452,8 @@ On the two hosts and their `_LOC_INT` templates:
         - against the host, by value: nothing removed, and only the splice changed (the
           builder's `Compare`);
         - every command undone gives back the host's bytes, and redone, the level's.
+    - **A failed check** prints `"ok": false` and exits 1, as `resave` and `replay` do,
+      so a pipeline stops. The level stays in the output folder for inspection.
     - **Against add-conversation's levels** (`tools/check_conversation.py`, ctest
       `le3_conversation_matches_builder`), export by export by value, object references
       by path:
