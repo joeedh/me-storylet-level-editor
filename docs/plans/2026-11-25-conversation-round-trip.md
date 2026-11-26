@@ -10,7 +10,8 @@ their stale offsets corrected. Step 5 is done: both cases' edits run as coredcc 
 and undo and redo exactly. Step 6 is done: every export of the 10 vanilla packages is
 written back from the schemas byte-equal, the builder's classes included. Step 7 is done:
 the conversation writer builds both cases from their specs, and each level matches
-add-conversation's export by export, apart from one editor-only property. Step 8 is next.
+add-conversation's export by export, apart from one editor-only property. Step 9 is done
+too: both levels play correctly in game. Step 8 is next.
 
 ## Goal
 
@@ -485,7 +486,7 @@ On the two hosts and their `_LOC_INT` templates:
     - **`test_app_conversation_spec`** covers the JSON reader and each of the spec's
       refusals. The writer itself needs the game's script packages, so its test is the
       ctest.
-    - **Not yet:** a level built here hasn't been played; that is step 9.
+    - **Played** in game on 2026-11-26: see step 9.
 8. **Paths the cases don't cover:** a node with no bool, no diagnostics, given face sets,
    `REPLY_AUTOCONTINUE`, and a skippable entry. Each is built by both tools from a small
    spec and compared as in step 7, or dropped from the writer and from the spec.
@@ -496,6 +497,25 @@ On the two hosts and their `_LOC_INT` templates:
       their order. Gaps between writes must match the `InterpData` lengths within a
       tolerance, since timing doesn't repeat exactly.
     - Tali's case first.
+
+   **Done 2026-11-26,** before step 8, on the user's request:
+    - **Mods:** library mods `talitalksconv` and `legionceasefireconv` in Mod Manager.
+      Each is step 4's mod with only the level replaced: `97b93e5b` (Tali) and `a10865f2`
+      (Legion), both as `add-conversation` wrote them. Each installed level matched by
+      sha256.
+    - **The user's result:** both conversations played correctly.
+    - **PlotHarness, session 31 of `plot-log.jsonl`,** against step 4's runs of the
+      builder's levels (sessions 28 and 30):
+        - the same bools in the same order: the check true, the played bool, each node's
+          bool, then the start's `Out` diagnostic, for both conversations;
+        - each gap between bools matches the node's `InterpData` length within 0.1 s.
+          The exceptions are gaps that end at the reply wheel, which include the player's
+          choice: Legion's 9001301 (+2.2 s) today, and 9001302 (+1.3 s) in step 4;
+        - on a second visit the check came out false, and the conversation didn't play
+          again;
+        - transition 9000 left no line, as in step 4, because the save already holds its
+          values (study `docs/debugging.md`). Its presence on reply 9001402 is checked by
+          the spec check and the comparison with LEC's level.
 10. **Retire `add-conversation`:** study `docs/compiling.md` points at this tool. Removing
     the builder from the exporter happens in that repo, when asked.
 
