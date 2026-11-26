@@ -1,5 +1,8 @@
 {
   "comment": "LE3 packages that melevel's reader is checked against, each with the dump me-gamedata-export wrote of it. {game} is the LE3 game folder, {build} this repo's build/ folder.",
+  "knownUnread": [
+    {"class": "SFXGameContentLiveKismet.BioSeqAct_GiveMissionXP", "why": "Defined only inside another level (LEC's database says BioD_End002_NP.pcc), not in a script package, so finding it would need an index of every package in the install."}
+  ],
   "packages": [
     {"dump": "vanilla-405Engineering.json", "package": "{game}/BioGame/DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc"},
     {"dump": "vanilla-405Engineering_LOC_INT.json", "package": "{game}/BioGame/DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering_LOC_INT.pcc"},

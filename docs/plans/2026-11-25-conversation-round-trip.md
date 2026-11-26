@@ -2,8 +2,8 @@
 
 Status: pressure-tested and revised, 2026-11-25 (see "Review"). Steps 0 and 1 are done:
 the game loads an uncompressed level, and the dump settled which classes store file
-offsets. Step 2's first half (the container and its tables) is done; tagged properties
-and class schemas are next.
+offsets. Step 2 is done: melevel reads the container, the tables and every export's
+tagged properties, matching LEC, apart from one class it can't find (see step 2).
 
 ## Goal
 
@@ -219,8 +219,27 @@ On the two hosts and their `_LOC_INT` templates:
       `405Engineering` copies in the base game and `DLC_CON_END`, every one's `_LOC_INT`,
       and the Tali and Legion baselines, compressed and not. It is the ctest
       `le3_reader_matches_lec`, registered when `MELEVEL_LE3_DIR` and the dumps exist.
-    - **Next:** tagged properties, which need the class schemas for arrays and
-      immutable structs.
+    - **Properties, done 2026-11-25:** `ue3/schema.h` builds classes, structs and
+      properties from the packages' own script exports, and `ue3/properties.h` reads
+      each export's prefix and tagged list with them. melevel writes the exporter
+      dump's shapes, and the comparison covers every property field: about 288,000 in
+      `204Gth` and a million in `405Engineering_LOC_INT`. All 13 packages match.
+      - **Where melevel differs from LEC by design:** it takes binary-ness from each
+        struct's flags (Immutable or ImmutableWhenCooked), array element types from the
+        array's inner property, and member layouts from the struct's own chain. LEC
+        uses a hard-coded name list and its own database for all three. They agree on
+        every struct in these packages.
+      - **Native-only classes** have no export to read: `Core`'s field and property
+        classes, `Engine.Level`, `Model`, `World` and the like, and `StaticMesh` and
+        `FracturedStaticMesh`. melevel lists them, with `Core.Object` as parent;
+        `FracturedStaticMesh`'s one array is declared by hand.
+      - **One gap:** `SFXGameContentLiveKismet.BioSeqAct_GiveMissionXP` (one export in
+        `405Engineering`) is defined only inside another level, which LEC finds through
+        its database. melevel reports the export as unreadable. `tests/le3_packages.json`
+        lists it as known, so the test still fails on anything else. Finding such
+        classes needs an index of every package's classes, an open question below.
+      - Every tag must end where its size says, and a binary struct must fill its tag,
+        or the export is reported as unreadable: LEC checks neither.
 3. **Write a package back unchanged,** uncompressed. Check:
     - each export's data, the name table and the import table equal the source's;
     - in game, both hosts still load and their usual talk plays.
@@ -280,6 +299,9 @@ On the two hosts and their `_LOC_INT` templates:
 - **Settled by the dump (2026-11-25):** the heuristic offset hits. `SkeletalMesh`,
   `StaticMesh` and `WwiseBank` store offsets; FaceFX doesn't. The write still refuses a
   class it doesn't know to be free of offsets.
+- **Classes defined only in other levels** (step 2's gap). An index of the install's
+  class exports would find them, but building one reads every package, about half a
+  minute; it would need a cache. Not needed for the builder's classes.
 - **Whether coredcc's document model fits package edits.** The reviewer read only its
   command and undo API. Step 5 finds out.
 - **One writer per package per build:** the TLK, `.cnd` and transition builders write

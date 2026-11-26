@@ -5,8 +5,10 @@ melevel_library(ue3
     file.cc
     oodle.cc
     package.cc
+    properties.cc
     reader.cc
     result.cc
+    schema.cc
     sha256.cc
     text.cc
 )

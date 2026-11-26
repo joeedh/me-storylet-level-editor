@@ -67,7 +67,9 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
     - `ue3/`: packages. `result.h` is its error type (`Status`, `Result<T>`, `UE3_TRY`),
       since `ue3` can't use coredcc's. `package.h` reads a package's header, chunks and
       tables; `reader.h` is a bounds-checked reader whose first error sticks; `oodle.h`
-      loads the game's DLL.
+      loads the game's DLL. `schema.h` builds classes and structs from the script
+      packages' exports (and lists the native-only classes); `properties.h` reads an
+      export's tagged properties with them.
     - `cli/`: `melevel`. Every command prints one JSON document; errors are
       `{"error": {"message": ...}}` with exit code 1. `--out <file>` writes the result
       to a file instead. `dump` uses the keys of `me-gamedata-export`'s dump.

@@ -2,10 +2,12 @@
 // me-gamedata-export's dump command wherever both have a field, so the two diff directly.
 
 #include "cli/commands.h"
+#include "cli/dump_properties.h"
 
 #include "ue3/file.h"
 #include "ue3/oodle.h"
 #include "ue3/package.h"
+#include "ue3/schema.h"
 #include "ue3/sha256.h"
 
 #include "coredcc/base/json_writer.h"
@@ -156,7 +158,7 @@ void imports(JsonWriter &w, const Package &p)
   w.endArray();
 }
 
-void exports(JsonWriter &w, const Package &p)
+void exports(JsonWriter &w, const Package &p, Schemas *schemas)
 {
   w.key("exports").beginArray();
   for (size_t i = 0; i < p.exports.size(); i++) {
@@ -188,6 +190,9 @@ void exports(JsonWriter &w, const Package &p)
     w.key("packageFlags").string(hex(e.packageFlags, 8));
     w.key("sha256").string(hexBytes(sha256(p.exportData(i))));
     w.endObject();
+    if (schemas) {
+      writeExportProperties(w, p, i, *schemas);
+    }
     w.endObject();
   }
   w.endArray();
@@ -211,7 +216,8 @@ int dump(const Args &args)
   size_t fileSize = bytes.size();
 
   std::optional<Oodle> oodle;
-  if (auto game = gameDir(args)) {
+  std::optional<std::filesystem::path> game = gameDir(args);
+  if (game) {
     auto loaded = Oodle::load(Oodle::dllIn(*game));
     if (!loaded.ok()) {
       return printError(loaded.error().message());
@@ -227,6 +233,11 @@ int dump(const Args &args)
     return printError(Error(message).within(args.positional[0]).message());
   }
   const Package &p = package.value();
+  // Properties need the script packages' schemas, so the game folder.
+  std::optional<Schemas> schemas;
+  if (game) {
+    schemas.emplace(*game, &*oodle);
+  }
 
   JsonWriter w;
   w.beginObject();
@@ -241,7 +252,7 @@ int dump(const Args &args)
   layout(w, p);
   names(w, p);
   imports(w, p);
-  exports(w, p);
+  exports(w, p, schemas ? &*schemas : nullptr);
   w.endObject();
   return printResult(args, w.take());
 }
