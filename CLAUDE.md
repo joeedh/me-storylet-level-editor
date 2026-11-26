@@ -53,9 +53,12 @@ It owns writing mods (the user's decisions, 2026-11-24 and 2026-11-25):
 
 Until each writer exists, `me-gamedata-export`'s builders do that job.
 
-- **Current plan:** `docs/plans/2026-11-25-conversation-round-trip.md`, milestone 1: an
-  LE3 package read and write round trip ending in one unvoiced conversation. LE2 comes
-  next (the user's decisions, 2026-11-25).
+- **Current plan:** `docs/plans/2026-11-26-conversation-graph-features.md`: checks on
+  nodes, several starts and silent nodes, for the study's conversation graph (the
+  user's decision, 2026-11-26).
+- **Done:** `docs/plans/2026-11-25-conversation-round-trip.md`, milestone 1: an LE3
+  package read and write round trip ending in one unvoiced conversation, built by
+  melevel and played in game. LE2 was to come next (the user's decision, 2026-11-25).
 - **Later:** `docs/plans/2026-11-24-level-tool-visit-slice.md`, the read-only visit query,
   and the other later milestones it lists.
 - **Layers planned:** `ue3` → `level` → `kismet` → `app` → CLI. `ue3` doesn't depend on

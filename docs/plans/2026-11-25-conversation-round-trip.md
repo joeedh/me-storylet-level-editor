@@ -12,7 +12,8 @@ written back from the schemas byte-equal, the builder's classes included. Step 7
 the conversation writer builds both cases from their specs, and each level matches
 add-conversation's export by export, apart from one editor-only property. Step 9 is done
 too: both levels play correctly in game. Step 8 is done: two more specs cover the options
-the cases don't use, and match the builder's levels the same way. Step 10 is next.
+the cases don't use, and match the builder's levels the same way. Step 10 is done: the
+study's docs build conversation levels with melevel. Milestone 1 is complete.
 
 ## Goal
 
@@ -542,6 +543,14 @@ On the two hosts and their `_LOC_INT` templates:
           the spec check and the comparison with LEC's level.
 10. **Retire `add-conversation`:** study `docs/compiling.md` points at this tool. Removing
     the builder from the exporter happens in that repo, when asked.
+
+    **Done 2026-11-26:** the study session made the change at the user's request (study
+    `d8b956d`).
+     - `docs/compiling.md` documents `melevel add-conversation`, `MELEVEL_LE3_DIR`, the
+       output, the exit codes, version 1 specs, and where the binary is built.
+     - `docs/modding.md`, and the README that `storylet compile` writes, give the
+       command.
+     - The exporter's builder is untouched. Removing it is a separate decision.
 
 ## Done when
 
