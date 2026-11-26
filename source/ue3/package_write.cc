@@ -1,6 +1,7 @@
 // Writing a package back as an uncompressed file. See `Package::writeUncompressed`.
 
 #include "ue3/package.h"
+#include "ue3/offsets.h"
 #include "ue3/writer.h"
 
 #include <algorithm>
@@ -78,8 +79,28 @@ size_t Package::trailingBytes() const
   return image.size() > end ? image.size() - end : 0;
 }
 
-Result<std::vector<uint8_t>> Package::writeUncompressed() const
+int32_t Package::addName(FString name)
 {
+  names.push_back(std::move(name));
+  return int32_t(names.size() - 1);
+}
+
+ObjectIndex Package::addEmptyExport(ExportEntry entry)
+{
+  entry.dataSize = 0;
+  entry.dataOffset = 0;
+  entry.tableAt = 0;
+  exports.push_back(std::move(entry));
+  layout.dependencies.resize(exports.size());
+  return ObjectIndex(exports.size());
+}
+
+Result<std::vector<uint8_t>> Package::writeUncompressed(const StoredOffsets *offsets) const
+{
+  if (offsets && offsets->exports.size() != exports.size()) {
+    return Error("the stored offsets are for " + std::to_string(offsets->exports.size()) +
+                 " exports, and the package has " + std::to_string(exports.size()));
+  }
   const Header &src = header;
   if (src.thumbnailTableOffset != 0 || src.importGuidCount != 0 || src.exportGuidCount != 0) {
     return Error("the package has a thumbnail table or import/export GUIDs, which writing "
@@ -160,16 +181,25 @@ Result<std::vector<uint8_t>> Package::writeUncompressed() const
   for (size_t i = 0; i < exports.size(); i++) {
     const ExportEntry &e = exports[i];
     size_t at = w.pos();
-    if (at != size_t(e.dataOffset)) {
+    if (!offsets && e.dataSize > 0 && at != size_t(e.dataOffset)) {
       return Error("its data would move from " + hex(uint32_t(e.dataOffset), 8) + " to " +
-                   hex(at, 8) + ", and offsets inside export data aren't fixed yet")
+                   hex(at, 8) + ", and the offsets stored in export data weren't given")
           .within("export " + std::to_string(i + 1));
     }
-    if (at > size_t(INT32_MAX)) {
+    if (at + size_t(e.dataSize) > size_t(INT32_MAX)) {
       return Error("the package would pass 2 GB");
     }
     w.patchI32(entryAt[i] + kExportDataOffsetAt, int32_t(at));
     w.bytes(exportData(i));
+    if (offsets) {
+      for (const StoredOffset &o : offsets->exports[i]) {
+        if (size_t(o.at) + 4 > size_t(e.dataSize)) {
+          return Error("a stored offset at " + std::to_string(o.at) + " lies past its data")
+              .within("export " + std::to_string(i + 1));
+        }
+        w.patchI32(at + o.at, int32_t(at + o.target));
+      }
+    }
   }
 
   ByteWriter rewritten;

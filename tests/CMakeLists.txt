@@ -27,9 +27,13 @@ if(MELEVEL_LE3_DIR AND EXISTS "${MELEVEL_LE3_DIR}/BioGame" AND EXISTS "${MELEVEL
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/compare_dumps.py"
       --melevel $<TARGET_FILE:melevel> --game "${MELEVEL_LE3_DIR}" --dumps "${MELEVEL_DUMPS}"
       --scratch "${CMAKE_CURRENT_BINARY_DIR}/le3_dumps/$<CONFIG>")
-  add_test(NAME le3_resave_unchanged
+  add_test(NAME le3_offsets_match_lec
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/compare_offsets.py"
+      --melevel $<TARGET_FILE:melevel> --game "${MELEVEL_LE3_DIR}" --dumps "${MELEVEL_DUMPS}"
+      --scratch "${CMAKE_CURRENT_BINARY_DIR}/le3_offsets/$<CONFIG>")
+  add_test(NAME le3_resave_round_trip
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_resave.py"
-      --melevel $<TARGET_FILE:melevel> --game "${MELEVEL_LE3_DIR}"
+      --melevel $<TARGET_FILE:melevel> --game "${MELEVEL_LE3_DIR}" --dumps "${MELEVEL_DUMPS}"
       --build "${PROJECT_SOURCE_DIR}/build"
       --scratch "${CMAKE_CURRENT_BINARY_DIR}/le3_resave/$<CONFIG>")
 else()

@@ -22,6 +22,7 @@
 namespace ue3 {
 
 class Oodle;
+struct StoredOffsets;
 
 constexpr uint32_t kPackageTag = 0x9E2A83C1;
 constexpr uint16_t kLe3FileVersion = 685;
@@ -174,12 +175,24 @@ public:
    * export's data in table order. Counts and offsets are recomputed, and the header size
    * and import/export GUID offset are where the export data starts, as in the game's files.
    *
-   * Bytes in the image after the last export's data aren't written (`trailingBytes`).
-   * Offsets recorded inside export data aren't fixed yet, so a write that would move any
-   * export's data fails; so does a package with a thumbnail table, import or export GUIDs,
-   * or more than one generation, which LE3's packages don't have.
+   * `offsets` are the offsets stored in the export data (`findStoredOffsets`). Each is
+   * written as the export's new data offset plus its target, which also corrects a stale
+   * one. Without them a write that would move any export's data fails.
+   *
+   * Bytes in the image after the last export's data aren't written (`trailingBytes`). A
+   * package with a thumbnail table, import or export GUIDs, or more than one generation
+   * fails, as LE3's packages have none.
    */
-  Result<std::vector<uint8_t>> writeUncompressed() const;
+  Result<std::vector<uint8_t>> writeUncompressed(const StoredOffsets *offsets = nullptr) const;
+
+  /** Appends a name to the name table and returns its index. */
+  int32_t addName(FString name);
+
+  /**
+   * Appends an export with no data and no dependencies, and returns its index. Its data
+   * offset is set when the package is written.
+   */
+  ObjectIndex addEmptyExport(ExportEntry entry);
 
   /**
    * Bytes in the image past the tables and every export's data, which `writeUncompressed`

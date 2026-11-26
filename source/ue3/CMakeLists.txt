@@ -4,6 +4,7 @@ melevel_library(ue3
   SOURCES
     file.cc
     oodle.cc
+    offsets.cc
     package.cc
     package_write.cc
     properties.cc

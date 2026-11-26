@@ -109,4 +109,11 @@ constexpr uint64_t HasStack = 0x0200000000000000ull;
 Result<ExportProperties> readExportProperties(const Package &package, size_t i,
                                               Schemas &schemas);
 
+/**
+ * Where export `i`'s tagged list starts, after its prefix (`ExportProperties::start`),
+ * without reading the list. For a class export, which has none, where its data follows
+ * the NetIndex.
+ */
+Result<size_t> propertiesStart(const Package &package, size_t i, Schemas &schemas);
+
 } // namespace ue3

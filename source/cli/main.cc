@@ -7,8 +7,10 @@
 
 #include "coredcc/base/json_writer.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 #include <span>
 
 #ifdef _WIN32
@@ -41,8 +43,12 @@ struct Command {
 constexpr Command kCommands[] = {
     {"version", version},
     {"dump", dump},
+    {"offsets", offsets},
     {"resave", resave},
 };
+
+/** Options that take no value. */
+constexpr std::string_view kFlags[] = {"shift"};
 
 std::string commandList()
 {
@@ -146,6 +152,11 @@ int main(int argc, char **argv)
   for (int i = 2; i < argc; i++) {
     std::string_view a = argv[i];
     if (a.size() > 2 && a.substr(0, 2) == "--") {
+      std::string_view n = a.substr(2);
+      if (std::find(std::begin(kFlags), std::end(kFlags), n) != std::end(kFlags)) {
+        args.flags.emplace(n);
+        continue;
+      }
       if (i + 1 >= argc) {
         return printError("option " + std::string(a) + " needs a value");
       }

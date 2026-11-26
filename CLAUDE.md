@@ -71,12 +71,16 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
       packages' exports (and lists the native-only classes); `properties.h` reads an
       export's tagged properties with them. `writer.h` is the reader's counterpart, and
       `package_write.cc` writes a package back uncompressed
-      (`Package::writeUncompressed`).
+      (`Package::writeUncompressed`). `offsets.h` finds the file offsets stored in
+      export data (bulk data, the shader cache), which the writer sets from each export's
+      new position; a class not known to be free of them stops the write.
     - `cli/`: `melevel`. Every command prints one JSON document; errors are
       `{"error": {"message": ...}}` with exit code 1. `--out <file>` writes the result
-      to a file instead. `dump` uses the keys of `me-gamedata-export`'s dump. `resave`
-      writes a package back unchanged and checks the result against the source. Commands
-      that write a package refuse a path inside a game install (`cli/load.h`).
+      to a file instead. `dump` uses the keys of `me-gamedata-export`'s dump. `offsets`
+      lists the stored offsets. `resave` writes a package back, with its stored offsets
+      corrected, and checks the result against the source; `--shift` first adds a name
+      and an empty export so that every export's data moves. Commands that write a
+      package refuse a path inside a game install (`cli/load.h`).
 - `extern/coredcc/`: coredcc as a submodule, pinned to a commit. Its own submodule is
   litestl. Clone with `--recursive`, or run `git submodule update --init --recursive`.
 - `tests/`: one executable per test on litestl's harness (`test_init`, `test_assert`,
@@ -85,11 +89,12 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
   user's decision, 2026-11-25). Use the `error_code` overloads of `std::filesystem` and
   `std::from_chars`, never anything that reports failure by throwing.
 - Our targets build with `/W4 /WX`.
-- **Tests that read game files** (`le3_reader_matches_lec`, `le3_resave_unchanged`) are
-  registered only when `MELEVEL_LE3_DIR` (a CMake cache variable, or the environment at
-  configure time) names the LE3 game folder and `build/dumps/` holds the exporter's dumps
-  of the packages in `tests/le3_packages.json`. `tools/compare_dumps.py` and
-  `tools/check_resave.py` run them.
+- **Tests that read game files** (`le3_reader_matches_lec`, `le3_offsets_match_lec`,
+  `le3_resave_round_trip`) are registered only when `MELEVEL_LE3_DIR` (a CMake cache
+  variable, or the environment at configure time) names the LE3 game folder and
+  `build/dumps/` holds the exporter's dumps of the packages in `tests/le3_packages.json`.
+  `tools/compare_dumps.py`, `tools/compare_offsets.py` and `tools/check_resave.py` run
+  them.
 
 ### Build and test
 

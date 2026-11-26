@@ -364,7 +364,52 @@ bool underDefaultObject(const Package &p, ObjectIndex outer)
   return false;
 }
 
+/**
+ * Where the tagged list starts: after a state frame with the HasStack flag; otherwise
+ * after, for a component that isn't a class default, the owner class and, under a default
+ * object, a template name; then the NetIndex.
+ */
+Result<size_t> prefixEnd(const Package &package, size_t i, const StructDef &def)
+{
+  const ExportEntry &e = package.exports[i];
+  bool isDefault = (e.objectFlags & ObjectFlags::ClassDefaultObject) != 0;
+  ByteReader r(package.exportData(i));
+  if (e.objectFlags & ObjectFlags::HasStack) {
+    r.seek(30);
+  }
+  else {
+    if (!isDefault && def.isA("Component")) {
+      if (def.isA("DominantDirectionalLightComponent") ||
+          def.isA("DominantSpotLightComponent")) {
+        int32_t n = r.i32();
+        r.bytes(size_t(n < 0 ? 0 : n) * 2);
+      }
+      r.i32();
+      if (underDefaultObject(package, e.outer)) {
+        r.bytes(8);
+      }
+    }
+    r.i32();
+  }
+  if (r.failed()) {
+    return Error(r.status().error()).within("the bytes before the properties");
+  }
+  return r.pos();
+}
+
 } // namespace
+
+Result<size_t> propertiesStart(const Package &package, size_t i, Schemas &schemas)
+{
+  if (package.exports[i].classIndex == 0) {
+    if (package.exportData(i).size() < 4) {
+      return Error("a class's data is shorter than its NetIndex");
+    }
+    return size_t(4);
+  }
+  UE3_TRY_ASSIGN(const StructDef *def, schemas.classOfExport(package, i));
+  return prefixEnd(package, i, *def);
+}
 
 Result<ExportProperties> readExportProperties(const Package &package, size_t i,
                                               Schemas &schemas)
@@ -380,38 +425,12 @@ Result<ExportProperties> readExportProperties(const Package &package, size_t i,
     }
     return out;
   }
-  auto cls = schemas.classOfExport(package, i);
-  if (!cls.ok()) {
-    return std::move(cls).takeError();
-  }
-  const StructDef *def = cls.value();
+  UE3_TRY_ASSIGN(const StructDef *def, schemas.classOfExport(package, i));
+  UE3_TRY_ASSIGN(out.start, prefixEnd(package, i, *def));
   bool isDefault = (e.objectFlags & ObjectFlags::ClassDefaultObject) != 0;
-
-  // The prefix: a state frame with the HasStack flag; otherwise, for a component that
-  // isn't a class default, the owner class and, under a default object, a template name.
   PropertyReader reader(package, data, isDefault);
   ByteReader &r = reader.reader();
-  if (e.objectFlags & ObjectFlags::HasStack) {
-    r.seek(30);
-  }
-  else {
-    if (!isDefault && def->isA("Component")) {
-      if (def->isA("DominantDirectionalLightComponent") ||
-          def->isA("DominantSpotLightComponent")) {
-        int32_t n = r.i32();
-        r.bytes(size_t(n < 0 ? 0 : n) * 2);
-      }
-      r.i32();
-      if (underDefaultObject(package, e.outer)) {
-        r.bytes(8);
-      }
-    }
-    r.i32();
-  }
-  if (r.failed()) {
-    return Error(r.status().error()).within("the bytes before the properties");
-  }
-  out.start = r.pos();
+  r.seek(out.start);
   Status s = reader.taggedList(def, out.props);
   if (!s.ok()) {
     return std::move(s).takeError();

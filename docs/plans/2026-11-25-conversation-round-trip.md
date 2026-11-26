@@ -4,7 +4,8 @@ Status: pressure-tested and revised, 2026-11-25 (see "Review"). Steps 0 and 1 ar
 the game loads an uncompressed level, and the dump settled which classes store file
 offsets. Step 2 is done: melevel reads the container, the tables and every export's
 tagged properties, matching LEC, apart from one class it can't find (see step 2). Step 3's
-byte checks pass on all 13 packages; its in-game check is pending.
+byte checks pass on all 13 packages, and both hosts play in game. Step 4 is done: every
+stored offset is found and moved, on all 13 packages.
 
 ## Goal
 
@@ -257,14 +258,22 @@ On the two hosts and their `_LOC_INT` templates:
         - Independently, melevel's resave of Tali's compressed baseline is byte-equal to
           LEC's uncompressed save of it, without the 12-byte `LECL` tag LEC appends.
           melevel drops that tag when resaving LEC's file, and reports it.
-        - A write that would move any export's data fails, since offsets inside export
-          data aren't fixed until step 4. So does a package with a thumbnail table, import or
-          export GUIDs, or more than one generation: none of the 13 has them.
+        - A write that would move any export's data failed until step 4 fixed the
+          offsets inside export data. A package with a thumbnail table, import or export
+          GUIDs, or more than one generation still fails: none of the 13 has them.
         - `resave` refuses to write over its input, or anywhere inside a game install (a
           folder above the output holding both `BioGame` and `Binaries`). The test checks
           both refusals on a fake install.
-    - **In game: pending.** melevel's resaves of both vanilla hosts are in
-      `build/resave/hosts/`.
+    - **In game: done 2026-11-26.** The user played both. Each level loaded and its
+      conversation played. Legion doesn't turn to face Shepard; the builder adds no
+      facing or other cinematic detail, and this file's export data is the builder's
+      unchanged, so it isn't the round trip's doing.
+    - Each case's library mod was
+      copied with only its level replaced by melevel's resave of the baseline:
+      `talitalksmelevel` (level `cacc0f43`) and `legionceasefiremelevel` (`37479226`).
+      Both were installed 2026-11-25 with Mod Manager's `--installmod`, which left each
+      level hash-identical. This tests the hosts loading with the conversation built
+      in; melevel's resaves of the vanilla hosts are also in `build/resave/hosts/`.
     - **LE2, if cheap:** read and write back one LE2 level the LE2 route will use, with
       the same byte checks. The study's ME2 route needs LE2 writes early. Not needed to
       finish this milestone.
@@ -272,6 +281,63 @@ On the two hosts and their `_LOC_INT` templates:
    every confirmed offset against its export's new position, at the positions the dump
    lists. LEC's save of the same edit is a second check only for the `ShaderCache`
    offsets it fixes.
+   Done 2026-11-26:
+    - **Finding them** (`source/ue3/offsets.h`): each class that stores offsets has its
+      binary layout walked, after its properties. The layouts are learnt from LEC.
+        - Bulk data records: one per `Texture2D` mip, one per `SkeletalMesh` LOD, one in a
+          `StaticMesh` LOD, and one in each `WwiseBank`, and in a `WwiseStream` whose
+          audio is in the package. A record whose payload is in another file stores no
+          position here.
+        - `ShaderCache`: each shader's end and each material shader map's end. For a
+          vertex shader, also the end of its vertex factory parameters. Where they start
+          depends on the shader type, and their length on the vertex factory type (two
+          tables).
+        - Each offset gets a target, the position in the export it points to. The writer
+          stores the export's new data offset plus the target, which also corrects stale
+          values.
+    - **Other classes:** the dump showed 31 more classes with binary data and no offsets
+      (the property classes, `Class` and `Function` among them). They, and the rest of
+      the Core field classes, are listed as free of offsets. Any other export must have
+      nothing after its properties, or the write stops, naming it.
+        - An export whose class the schemas can't resolve
+          (`BioSeqAct_GiveMissionXP`, in Tali's host) must be only a NetIndex and tagged
+          properties.
+    - **Why a table and not a pattern:** a prototype that took any known vertex factory
+      name in a shader as a reference found two false hits, in pixel shaders in `204Gth`.
+      Only vertex shaders are searched now, at the position their type gives.
+    - **`melevel offsets`** lists them. `tools/compare_offsets.py` (ctest
+      `le3_offsets_match_lec`) compares each export with the dump's confirmed offsets.
+      All 13 packages match on position, target, and which are stale.
+        - Stale: Tali's baseline has 59, Legion's 1,925, as the dump measured.
+        - Vanilla packages have none.
+    - **`melevel resave --shift`** adds a name and an empty `Core.Package` export. Every
+      export's data then moves by 110 bytes: a 38-byte name entry, a 68-byte export entry,
+      and a 4-byte dependency entry. melevel reads the file back and checks:
+        - the header, as the source's adjusted for the added entries;
+        - the tables, as the source's plus the added entries;
+        - each export entry, with only the data offset moved;
+        - each export's data, outside its offsets;
+        - the offsets found afresh: the same positions and targets, none stale.
+    - **Against the dump, not melevel's walk:** `tools/check_resave.py` (ctest
+      `le3_resave_round_trip`, the former `le3_resave_unchanged`) also checks, in each
+      shifted file, that every offset the dump confirms holds its export's new data offset
+      plus LEC's target. All 13 packages pass: 11,680 offsets.
+    - **The checks can fail:** a writer that skipped the vertex factory offsets failed
+      both melevel's check (37 stale) and the dump's (37 wrong values) on
+      `405Engineering`.
+    - **Plain resaves change:** a resave now corrects stale offsets. So Tali's resave
+      equals LEC's save apart from LEC's tag and the 59 offsets melevel corrected, and
+      the test masks exactly those. `resave` now needs `--game`, since the schemas say
+      where properties end.
+    - **Not done:** LEC's save of the same edit, as a second check on the shader cache.
+      The dump's positions check every kind, the shader cache's included, so it would add
+      little, and it needs a new exporter command.
+    - **Limits, each an error, none hit by the 13 packages:**
+        - a `StaticMesh` with more than one LOD;
+        - a skeletal mesh LOD with vertex influences or packed positions;
+        - a vertex shader type outside the table;
+        - a shader frequency other than vertex or pixel;
+        - a subclass of a listed class, such as `LightMapTexture2D`.
 5. **Edits through coredcc:** adding names, imports and exports, and setting properties,
    are commands. Undoing every command gives back step 3's bytes, for both cases' full
    edit lists.
@@ -325,10 +391,11 @@ On the two hosts and their `_LOC_INT` templates:
     - The graph groups conversations by host level, so each level is built once.
     - Two features wait on this tool: a voice speaker (an invisible actor added to the
       host level, tagged `mod_<overlay>_<speaker>`) and gendered text (the TLK's female
-      section). The study session reports that the user said yes to both, after
-      milestone 1 (2026-11-25): the voice speaker spawned from Kismet at run time, with
-      an in-game test that the game finds a speaker spawned that way; gendered text with
-      this tool's TLK writer. Not yet confirmed in this repo's session.
+      section). The user's decision (2026-11-25): yes to both, after milestone 1. The
+      voice speaker is spawned from Kismet at run time, with an in-game test that the
+      game finds a speaker spawned that way; gendered text comes with this tool's TLK
+      writer. Tell the study session when either lands, since its compile refuses both
+      until then.
 
 ## Open questions
 
