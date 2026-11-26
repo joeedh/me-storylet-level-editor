@@ -353,6 +353,12 @@ Status Package::readTables()
 
 std::span<const uint8_t> Package::exportData(size_t i) const
 {
+  if (!editedData_.empty()) {
+    auto it = editedData_.find(i);
+    if (it != editedData_.end()) {
+      return it->second;
+    }
+  }
   const ExportEntry &e = exports[i];
   return std::span<const uint8_t>(image).subspan(size_t(e.dataOffset), size_t(e.dataSize));
 }

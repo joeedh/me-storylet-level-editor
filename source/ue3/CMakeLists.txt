@@ -6,6 +6,8 @@ melevel_library(ue3
     oodle.cc
     offsets.cc
     package.cc
+    package_diff.cc
+    package_edit.cc
     package_write.cc
     properties.cc
     reader.cc

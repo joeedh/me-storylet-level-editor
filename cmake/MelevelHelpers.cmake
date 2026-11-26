@@ -37,6 +37,7 @@ function(melevel_test name)
   add_executable(${name} ${ARG_SOURCES})
   target_link_libraries(${name} PRIVATE ${ARG_DEPS} util)
   melevel_target_flags(${name})
+  target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/tests")
   target_include_directories(${name} SYSTEM PRIVATE
     "${_MELEVEL_COREDCC}/tests/support"
     "${_MELEVEL_COREDCC}/extern/litestl/tests")

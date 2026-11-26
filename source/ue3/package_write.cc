@@ -73,26 +73,12 @@ void writeName(ByteWriter &w, NameRef n)
 size_t Package::trailingBytes() const
 {
   size_t end = layout.dependencyTableEnd;
-  for (const ExportEntry &e : exports) {
-    end = std::max(end, size_t(e.dataOffset) + size_t(e.dataSize));
+  for (size_t i = 0; i < exports.size(); i++) {
+    if (!dataEdited(i)) {
+      end = std::max(end, size_t(exports[i].dataOffset) + size_t(exports[i].dataSize));
+    }
   }
   return image.size() > end ? image.size() - end : 0;
-}
-
-int32_t Package::addName(FString name)
-{
-  names.push_back(std::move(name));
-  return int32_t(names.size() - 1);
-}
-
-ObjectIndex Package::addEmptyExport(ExportEntry entry)
-{
-  entry.dataSize = 0;
-  entry.dataOffset = 0;
-  entry.tableAt = 0;
-  exports.push_back(std::move(entry));
-  layout.dependencies.resize(exports.size());
-  return ObjectIndex(exports.size());
 }
 
 Result<std::vector<uint8_t>> Package::writeUncompressed(const StoredOffsets *offsets) const

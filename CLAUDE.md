@@ -74,13 +74,23 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
       (`Package::writeUncompressed`). `offsets.h` finds the file offsets stored in
       export data (bulk data, the shader cache), which the writer sets from each export's
       new position; a class not known to be free of them stops the write.
+      `Package`'s edits (add a name, import or export, replace an export's data) each
+      have an exact inverse. `package_diff.h` finds the edits between a package and one
+      built from it.
+    - `level/`: `editor.h`'s `PackageEditor` runs those edits as coredcc commands, each
+      holding only its delta, in a linear history. The package isn't a coredcc block:
+      commands hold a pointer to it and run with `runInstance`, so no Library is needed.
+      The `Runtime`'s registries are freed only when it is destroyed, so a test lets it
+      go out of scope before `test_end()`, which reports leaks.
     - `cli/`: `melevel`. Every command prints one JSON document; errors are
       `{"error": {"message": ...}}` with exit code 1. `--out <file>` writes the result
       to a file instead. `dump` uses the keys of `me-gamedata-export`'s dump. `offsets`
       lists the stored offsets. `resave` writes a package back, with its stored offsets
       corrected, and checks the result against the source; `--shift` first adds a name
-      and an empty export so that every export's data moves. Commands that write a
-      package refuse a path inside a game install (`cli/load.h`).
+      and an empty export so that every export's data moves. `replay` rebuilds a built
+      package from its source through the editor, then undoes and redoes every edit,
+      checking each result. Commands that write a package refuse a path inside a game
+      install (`cli/load.h`).
 - `extern/coredcc/`: coredcc as a submodule, pinned to a commit. Its own submodule is
   litestl. Clone with `--recursive`, or run `git submodule update --init --recursive`.
 - `tests/`: one executable per test on litestl's harness (`test_init`, `test_assert`,
@@ -90,11 +100,12 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
   `std::from_chars`, never anything that reports failure by throwing.
 - Our targets build with `/W4 /WX`.
 - **Tests that read game files** (`le3_reader_matches_lec`, `le3_offsets_match_lec`,
-  `le3_resave_round_trip`) are registered only when `MELEVEL_LE3_DIR` (a CMake cache
-  variable, or the environment at configure time) names the LE3 game folder and
-  `build/dumps/` holds the exporter's dumps of the packages in `tests/le3_packages.json`.
-  `tools/compare_dumps.py`, `tools/compare_offsets.py` and `tools/check_resave.py` run
-  them.
+  `le3_resave_round_trip`, `le3_edits_replay`) are registered only when
+  `MELEVEL_LE3_DIR` (a CMake cache variable, or the environment at configure time) names
+  the LE3 game folder and `build/dumps/` holds the exporter's dumps of the packages in
+  `tests/le3_packages.json`. `tools/compare_dumps.py`, `tools/compare_offsets.py`,
+  `tools/check_resave.py` and `tools/check_replay.py` run them. Tests that need a
+  package without the game use `tests/hand_made_package.h`.
 
 ### Build and test
 

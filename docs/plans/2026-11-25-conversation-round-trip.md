@@ -5,7 +5,9 @@ the game loads an uncompressed level, and the dump settled which classes store f
 offsets. Step 2 is done: melevel reads the container, the tables and every export's
 tagged properties, matching LEC, apart from one class it can't find (see step 2). Step 3's
 byte checks pass on all 13 packages, and both hosts play in game. Step 4 is done: every
-stored offset is found and moved, on all 13 packages.
+stored offset is found and moved, on all 13 packages, and both hosts play in game with
+their stale offsets corrected. Step 5 is done: both cases' edits run as coredcc commands,
+and undo and redo exactly. Step 6 is next.
 
 ## Goal
 
@@ -329,6 +331,11 @@ On the two hosts and their `_LOC_INT` templates:
       equals LEC's save apart from LEC's tag and the 59 offsets melevel corrected, and
       the test masks exactly those. `resave` now needs `--game`, since the schemas say
       where properties end.
+    - **In game: done 2026-11-26.** Plain resaves of both baselines, with the stale
+      offsets corrected, as the library mods `talitalksoffsets` (level `4912244d`, 59
+      corrected) and `legionceasefireoffsets` (`0e4ff528`, 1,925). Installed with
+      `--installmod`, hash-identical. The user played both: each level loaded and its
+      conversation played, as with the stale offsets.
     - **Not done:** LEC's save of the same edit, as a second check on the shader cache.
       The dump's positions check every kind, the shader cache's included, so it would add
       little, and it needs a new exporter command.
@@ -341,6 +348,43 @@ On the two hosts and their `_LOC_INT` templates:
 5. **Edits through coredcc:** adding names, imports and exports, and setting properties,
    are commands. Undoing every command gives back step 3's bytes, for both cases' full
    edit lists.
+   Done 2026-11-26:
+    - **coredcc fits, without its document model.** A survey of its API, and a sketch
+      compiled and run against it, showed that commands need no Library, blocks or
+      provider. A `Context` takes no Library, and `CommandExecutor::runInstance` runs a
+      command built by the host, which holds a pointer to the package. So the package
+      isn't a coredcc block. That settles the open question below.
+    - **The edits** (`ue3/package.h`): add a name, an import or an export (with its
+      data), and replace an export's data. Each has an exact inverse. Edited data is held
+      apart from the image.
+    - **The commands** (`source/level/editor.h`, `PackageEditor`): one per edit, in a
+      `LinearHistory`. Each keeps only its delta: an added entry is popped on undo, and
+      replaced data keeps the bytes it replaced. A bad index is refused by `canRun` and
+      nothing is recorded. The history's budget is unlimited, since a dropped step would
+      break undo.
+    - **Setting properties** is replacing an export's data for now. Step 6 writes the
+      data from property values; a property command can then build on the same command.
+    - **Both cases' full edit lists:** `ue3/package_diff.h` finds the edits between a
+      host and the level `add-conversation` built from it. Each case's list:
+        - Tali: 65 names, 10 imports, 80 exports, and 2 exports' data replaced
+          (`BioSeqAct_PMCheckConditional` 278 and `Sequence` 789);
+        - Legion: 79 names, 13 imports, 80 exports, and 2 `Sequence`s replaced (2854,
+          2855);
+        - a `ShaderCache` that differs only in its stored offsets isn't an edit;
+        - no entry changes except in data size, and no header field changes.
+    - **`melevel replay <host> <built> <out>`** (`tools/check_replay.py`, ctest
+      `le3_edits_replay`) runs the list as commands: 157 for Tali, 174 for Legion, about
+      79 KB of undo each. Every check is exact:
+        - the edited package is written byte-equal to melevel's resave of the built level;
+        - with every command undone, byte-equal to the host's resave (step 3's bytes);
+        - with every command redone, the built level again.
+    - The edited outputs are `4912244d` and `0e4ff528`, the corrected-offset levels
+      played in step 4.
+    - **The checks can fail:** an undo that left replaced data in place failed both the
+      replay (the undone package differed from the host's resave) and the unit test.
+    - **`test_level_editor`** covers each command, the refusals, undo and redo to the
+      original and edited bytes, a replacement replaced again, and a second editor on one
+      `Runtime`.
 6. **Write tagged properties** from the schemas. Check: every vanilla export of the
    builder's classes in both hosts re-serialises byte-equal.
 7. **The conversation writer:** everything in "What the builder does", from the same spec,
@@ -405,8 +449,9 @@ On the two hosts and their `_LOC_INT` templates:
 - **Classes defined only in other levels** (step 2's gap). An index of the install's
   class exports would find them, but building one reads every package, about half a
   minute; it would need a cache. Not needed for the builder's classes.
-- **Whether coredcc's document model fits package edits.** The reviewer read only its
-  command and undo API. Step 5 finds out.
+- **Settled by step 5 (2026-11-26):** whether coredcc's document model fits package
+  edits. It isn't needed: commands run on host data through `runInstance`, with no
+  Library.
 - **One writer per package per build:** the TLK, `.cnd` and transition builders write
   other files, so no file is written by both serialisers here.
 

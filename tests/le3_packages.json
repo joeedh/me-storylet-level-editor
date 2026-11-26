@@ -6,6 +6,10 @@
   "resaveMatches": [
     {"resaveOf": "talitalks-run1.json", "file": "{build}/baselines/talitalks/uncompressed/BioD_Nor_405Engineering.pcc", "withoutTrailing": 12, "why": "LEC's uncompressed save of the same package; it appends a 12-byte LECL tag that melevel doesn't write, and leaves stale the 59 stored offsets that melevel corrects (compared outside them)."}
   ],
+  "replays": [
+    {"source": "{game}/BioGame/DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc", "built": "{build}/baselines/talitalks/run1/BioD_Nor_405Engineering.pcc", "why": "Tali's case: add-conversation's edits to its host."},
+    {"source": "{game}/BioGame/DLC/DLC_METR_Patch01/CookedPCConsole/BioD_Nor_204Gth.pcc", "built": "{build}/baselines/legion-ceasefire/run1/BioD_Nor_204Gth.pcc", "why": "Legion's case: add-conversation's edits to its host."}
+  ],
   "packages": [
     {"dump": "vanilla-405Engineering.json", "package": "{game}/BioGame/DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc"},
     {"dump": "vanilla-405Engineering_LOC_INT.json", "package": "{game}/BioGame/DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering_LOC_INT.pcc"},

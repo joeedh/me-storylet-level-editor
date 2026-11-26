@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -185,14 +186,43 @@ public:
    */
   Result<std::vector<uint8_t>> writeUncompressed(const StoredOffsets *offsets = nullptr) const;
 
+  // Edits. Each has an exact inverse, so that undoing a list of them in reverse gives back
+  // the package as it was. An edited or added export's data is held apart from the image;
+  // its entry's data offset means nothing until the package is written.
+
   /** Appends a name to the name table and returns its index. */
   int32_t addName(FString name);
+  /** Removes the last name. */
+  void removeLastName();
+
+  /** Appends an import and returns its index (negative). */
+  ObjectIndex addImport(ImportEntry entry);
+  /** Removes the last import. */
+  void removeLastImport();
 
   /**
-   * Appends an export with no data and no dependencies, and returns its index. Its data
-   * offset is set when the package is written.
+   * Appends an export holding `data`, with no dependencies, and returns its index. The
+   * entry's data size is set from `data`.
    */
-  ObjectIndex addEmptyExport(ExportEntry entry);
+  ObjectIndex addExport(ExportEntry entry, std::vector<uint8_t> data);
+  /** `addExport` with no data. */
+  ObjectIndex addEmptyExport(ExportEntry entry) { return addExport(std::move(entry), {}); }
+  /** Removes the last export, its data and its dependency list. */
+  void removeLastExport();
+
+  /** What an export's data was before `replaceExportData`, to give back to it. */
+  struct DataState {
+    int32_t dataSize = 0;
+    /** Data an earlier edit set; none if the data was the image's. */
+    std::optional<std::vector<uint8_t>> edited;
+  };
+  /** Sets export `i`'s data (0-based) and data size, and returns what it was. */
+  DataState replaceExportData(size_t i, std::vector<uint8_t> data);
+  /** Gives export `i` back the data `replaceExportData` returned. */
+  void restoreExportData(size_t i, DataState state);
+
+  /** Whether export `i`'s data was set by an edit rather than read from the image. */
+  bool dataEdited(size_t i) const { return editedData_.count(i) != 0; }
 
   /**
    * Bytes in the image past the tables and every export's data, which `writeUncompressed`
@@ -200,7 +230,7 @@ public:
    */
   size_t trailingBytes() const;
 
-  /** Export `i`'s data (0-based). */
+  /** Export `i`'s data (0-based): as an edit set it, or else from the image. */
   std::span<const uint8_t> exportData(size_t i) const;
 
   /** A name with its instance number, as Unreal prints it: "Foo", or "Foo_3" for number 4. */
@@ -216,6 +246,9 @@ private:
   Status readHeader(std::span<const uint8_t> file);
   Status decompress(std::span<const uint8_t> file, const Oodle *oodle);
   Status readTables();
+
+  /** Data that edits set, by export (0-based). */
+  std::map<size_t, std::vector<uint8_t>> editedData_;
 };
 
 } // namespace ue3
