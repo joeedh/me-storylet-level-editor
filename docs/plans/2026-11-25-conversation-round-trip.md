@@ -8,7 +8,9 @@ byte checks pass on all 13 packages, and both hosts play in game. Step 4 is done
 stored offset is found and moved, on all 13 packages, and both hosts play in game with
 their stale offsets corrected. Step 5 is done: both cases' edits run as coredcc commands,
 and undo and redo exactly. Step 6 is done: every export of the 10 vanilla packages is
-written back from the schemas byte-equal, the builder's classes included. Step 7 is next.
+written back from the schemas byte-equal, the builder's classes included. Step 7 is done:
+the conversation writer builds both cases from their specs, and each level matches
+add-conversation's export by export, apart from one editor-only property. Step 8 is next.
 
 ## Goal
 
@@ -438,6 +440,52 @@ On the two hosts and their `_LOC_INT` templates:
    baselines export by export: same paths and classes, equal property values, object
    references compared by path. Expected differences: property order, the fixed offsets,
    compression, and the editor-only `ObjName` that LEC sets on the node sequence (step 6).
+
+   **Done 2026-11-26:**
+    - **`melevel add-conversation <spec> <output folder> [--like <built level>]`** reads
+      the spec, the host and the template from the game folder, writes the edits as
+      commands, and writes the level uncompressed. Then it checks:
+        - the level read back against the spec, as the builder's `Check` does: each node's
+          struct and links, its line, length and bool, and the start branch;
+        - against the host, by value: nothing removed, and only the splice changed (the
+          builder's `Compare`);
+        - every command undone gives back the host's bytes, and redone, the level's.
+    - **Against add-conversation's levels** (`tools/check_conversation.py`, ctest
+      `le3_conversation_matches_builder`), export by export by value, object references
+      by path:
+        - Tali: 1,158 of 1,159 exports equal, the same 10 imports;
+        - Legion: 3,445 of 3,446 equal, the same 13 imports, with `beforeStart`,
+          `stage: copy` and the transition on reply 9001402;
+        - the one difference in each is `ObjName` on the node sequence, listed in
+          `tests/le3_packages.json`. A difference not listed fails, and so does a listed
+          one that doesn't occur.
+    - **The checks can fail:** writing each line's string id one too high failed the
+      spec check on all 7 nodes, and the comparison named the property and both values.
+    - **LEC's rules, read from its source** (commit `9e3cdfb`) and confirmed by the
+      levels:
+        - names are numbered one past the highest number any export with the name has,
+          package-wide;
+        - a class is found by name among the imports, then the exports, else imported
+          from its script package; ExpectedType classes are ensured the same way, which
+          is how Legion gains `Engine.SequenceVariable` and four other class imports;
+        - export flags come from the outer; object flags are LoadFor and Transactional;
+        - a sequence op's link arrays come from the class default objects of its class
+          chain, up to SequenceOp, the first of each found, empty ones dropped; sequence
+          variables get fixed defaults; `ObjInstanceVersion` from LEC's table;
+        - `SeqVarLink`'s default is the struct's members, transient ones dropped, at the
+          struct's own defaults from `Engine.pcc`;
+        - an InterpGroup is green (B 0, G 128, R 0, A 255) and its track has no
+          properties until the builder sets them.
+    - **The layers:** `ue3/compare.h` (value comparison), `ue3/package_builder.h`
+      (additions as values, written at the end into `PackageEdits`), `kismet/builder.h`
+      (LEC's object creation), `app/` (the JSON and spec readers, the writer and its
+      checks). The schemas now give a class's default object and a struct's defaults.
+    - **The specs** are copied beside the baselines (`build/baselines/<case>/`): sha256
+      `91b651cc` (Tali) and `0549cfd8` (Legion), the study's `build/mod` copies.
+    - **`test_app_conversation_spec`** covers the JSON reader and each of the spec's
+      refusals. The writer itself needs the game's script packages, so its test is the
+      ctest.
+    - **Not yet:** a level built here hasn't been played; that is step 9.
 8. **Paths the cases don't cover:** a node with no bool, no diagnostics, given face sets,
    `REPLY_AUTOCONTINUE`, and a skippable entry. Each is built by both tools from a small
    spec and compared as in step 7, or dropped from the writer and from the spec.

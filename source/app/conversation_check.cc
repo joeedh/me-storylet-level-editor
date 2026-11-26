@@ -1,0 +1,473 @@
+#include "app/conversation_check.h"
+
+#include "ue3/properties.h"
+#include "ue3/values.h"
+
+#include <algorithm>
+#include <map>
+#include <memory>
+#include <set>
+
+namespace melevel::app {
+
+namespace {
+
+using namespace ue3;
+using values::find;
+
+bool equalsNoCase(std::string_view a, std::string_view b)
+{
+  return a.size() == b.size() &&
+         std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) {
+           auto low = [](char c) { return (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : c; };
+           return low(x) == low(y);
+         });
+}
+
+/** A level's Kismet, read as needed. */
+class Level {
+public:
+  Level(const Package &p, Schemas &schemas) : p_(p), schemas_(schemas) {}
+
+  const Package &package() const { return p_; }
+
+  Result<const std::vector<Property> *> props(ObjectIndex i)
+  {
+    if (i <= 0 || size_t(i) > p_.exports.size()) {
+      return Error("no export " + std::to_string(i));
+    }
+    auto it = read_.find(i);
+    if (it == read_.end()) {
+      UE3_TRY_ASSIGN(ExportProperties r, readExportProperties(p_, size_t(i) - 1, schemas_));
+      it = read_.emplace(i, std::move(r.props)).first;
+    }
+    return &it->second;
+  }
+
+  std::string className(ObjectIndex i) const
+  {
+    return i > 0 ? p_.className(p_.exports[size_t(i) - 1].classIndex) : "";
+  }
+
+  /** An int property's value, if the export has it. */
+  std::optional<int32_t> intOf(ObjectIndex i, std::string_view name)
+  {
+    auto p = props(i);
+    if (!p.ok()) {
+      return std::nullopt;
+    }
+    const Property *q = find(*p.value(), name);
+    return q ? std::optional<int32_t>(q->value.i) : std::nullopt;
+  }
+
+  /** The ops an output, found by name, links to. */
+  std::vector<ObjectIndex> targets(ObjectIndex node, std::string_view desc)
+  {
+    std::vector<ObjectIndex> out;
+    for (const Value *output : linksNamed(node, "OutputLinks", desc)) {
+      if (const Property *links = find(output->props, "Links")) {
+        for (const Value &l : links->value.items) {
+          const Property *op = find(l.props, "LinkedOp");
+          if (op && op->value.i > 0) {
+            out.push_back(op->value.i);
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  /** The variables a variable link, found by name, holds. */
+  std::vector<ObjectIndex> variables(ObjectIndex node, std::string_view desc)
+  {
+    std::vector<ObjectIndex> out;
+    for (const Value *link : linksNamed(node, "VariableLinks", desc)) {
+      if (const Property *vars = find(link->props, "LinkedVariables")) {
+        for (const Value &v : vars->value.items) {
+          out.push_back(v.i);
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Whether any output of `node` links to `target`. */
+  bool linksTo(ObjectIndex node, ObjectIndex target)
+  {
+    auto p = props(node);
+    if (!p.ok()) {
+      return false;
+    }
+    const Property *outputs = find(*p.value(), "OutputLinks");
+    if (!outputs) {
+      return false;
+    }
+    for (const Value &output : outputs->value.items) {
+      if (const Property *links = find(output.props, "Links")) {
+        for (const Value &l : links->value.items) {
+          const Property *op = find(l.props, "LinkedOp");
+          if (op && op->value.i == target) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  /** The plot bool a SetBool sets, or nothing if `op` isn't one. */
+  std::optional<int32_t> setsBool(ObjectIndex op)
+  {
+    if (className(op) != "SeqAct_SetBool") {
+      return std::nullopt;
+    }
+    std::vector<ObjectIndex> target = variables(op, "Target");
+    if (target.size() != 1) {
+      return std::nullopt;
+    }
+    return intOf(target[0], "m_nIndex");
+  }
+
+  /** The exports whose outer is `outer`, in table order. */
+  std::vector<ObjectIndex> children(ObjectIndex outer) const
+  {
+    std::vector<ObjectIndex> out;
+    for (size_t i = 0; i < p_.exports.size(); i++) {
+      if (p_.exports[i].outer == outer) {
+        out.push_back(ObjectIndex(i + 1));
+      }
+    }
+    return out;
+  }
+
+  /** A sequence's objects (`SequenceObjects`, none skipped). */
+  std::vector<ObjectIndex> sequenceObjects(ObjectIndex seq)
+  {
+    std::vector<ObjectIndex> out;
+    auto p = props(seq);
+    if (p.ok()) {
+      if (const Property *objects = find(*p.value(), "SequenceObjects")) {
+        for (const Value &v : objects->value.items) {
+          if (v.i != 0) {
+            out.push_back(v.i);
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+private:
+  /** The first link in `list` named `desc`, as the builder finds them; or none. */
+  std::vector<const Value *> linksNamed(ObjectIndex node, std::string_view list,
+                                        std::string_view desc)
+  {
+    std::vector<const Value *> out;
+    auto p = props(node);
+    if (!p.ok()) {
+      return out;
+    }
+    const Property *links = find(*p.value(), list);
+    if (!links) {
+      return out;
+    }
+    for (const Value &l : links->value.items) {
+      const Property *d = find(l.props, "LinkDesc");
+      if (d && d->value.str.text == desc) {
+        out.push_back(&l);
+        break;
+      }
+    }
+    return out;
+  }
+
+  const Package &p_;
+  Schemas &schemas_;
+  std::map<ObjectIndex, std::vector<Property>> read_;
+};
+
+/** The start of `spec.startLike` among `objects`, if exactly one. */
+ObjectIndex startLike(Level &level, const ConversationSpec &spec,
+                      const std::vector<ObjectIndex> &objects)
+{
+  std::vector<ObjectIndex> like;
+  for (ObjectIndex o : objects) {
+    if (level.className(o) != "SFXSeqAct_StartConversation") {
+      continue;
+    }
+    std::optional<int32_t> conv = level.intOf(o, "Conv");
+    if (conv && *conv != 0 && level.package().objectName(*conv) == spec.startLike) {
+      like.push_back(o);
+    }
+  }
+  return like.size() == 1 ? like[0] : 0;
+}
+
+} // namespace
+
+Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
+                                                   const Package &p, Schemas &schemas)
+{
+  Level level(p, schemas);
+  std::vector<std::string> problems;
+  auto expect = [&](bool ok, const std::string &what) {
+    if (!ok) {
+      problems.push_back(what);
+    }
+  };
+
+  ObjectIndex conv = 0;
+  for (size_t i = 0; i < p.exports.size(); i++) {
+    if (equalsNoCase(p.objectPath(ObjectIndex(i + 1)), spec.package + "." + spec.name)) {
+      conv = ObjectIndex(i + 1);
+    }
+  }
+  if (!conv) {
+    return Error("the conversation didn't read back");
+  }
+  UE3_TRY_ASSIGN(const std::vector<Property> *cp, level.props(conv));
+  const Property *entries = find(*cp, "m_EntryList");
+  const Property *replies = find(*cp, "m_ReplyList");
+  if (!entries || !replies) {
+    return Error("the conversation has no entry or reply list");
+  }
+  const std::vector<Value> &es = entries->value.items, &rs = replies->value.items;
+  expect(es.size() == spec.entries.size() && rs.size() == spec.replies.size(), "node counts");
+
+  auto intIn = [](const Value &s, std::string_view name) {
+    const Property *q = find(s.props, name);
+    return q ? q->value.i : INT32_MIN;
+  };
+  auto transition = [&](const Value &s, std::optional<int32_t> want, const std::string &what) {
+    expect(intIn(s, "nStateTransition") == want.value_or(-1), what + ": transition");
+    expect(intIn(s, "nStateTransitionParam") == -1, what + ": transition argument");
+  };
+  for (size_t i = 0; i < std::min(es.size(), spec.entries.size()); i++) {
+    const Value &e = es[i];
+    const EntrySpec &want = spec.entries[i];
+    std::string what = "entry " + std::to_string(want.id);
+    expect(intIn(e, "nExportID") == want.id, "entry " + std::to_string(i) + ": id");
+    expect(intIn(e, "srText") == want.text, what + ": text");
+    expect(intIn(e, "bSkippable") == (want.skippable ? 1 : 0), what + ": skippable");
+    const Property *links = find(e.props, "ReplyListNew");
+    bool same = links && links->value.items.size() == want.replies.size();
+    for (size_t k = 0; same && k < want.replies.size(); k++) {
+      const Value &d = links->value.items[k];
+      const Property *category = find(d.props, "Category");
+      same = intIn(d, "nIndex") == want.replies[k].reply &&
+             intIn(d, "srParaphrase") == want.replies[k].paraphrase && category &&
+             p.nameText(category->value.name) == want.replies[k].category;
+    }
+    expect(same, what + ": replies");
+    transition(e, want.transition, what);
+  }
+  for (size_t i = 0; i < std::min(rs.size(), spec.replies.size()); i++) {
+    const Value &r = rs[i];
+    const ReplySpec &want = spec.replies[i];
+    std::string what = "reply " + std::to_string(want.id);
+    expect(intIn(r, "nExportID") == want.id, "reply " + std::to_string(i) + ": id");
+    expect(intIn(r, "srText") == want.text, what + ": text");
+    const Property *type = find(r.props, "ReplyType");
+    expect(type && p.nameText(type->value.name) == want.type, what + ": type");
+    const Property *next = find(r.props, "EntryList");
+    std::vector<int32_t> got;
+    for (const Value &v : next ? next->value.items : std::vector<Value>{}) {
+      got.push_back(v.i);
+    }
+    expect(got == want.entries, what + ": entries");
+    transition(r, want.transition, what);
+  }
+
+  // Each node's Kismet: its line and length, and the bool it sets.
+  std::optional<int32_t> nodeSeq = level.intOf(conv, "MatineeSequence");
+  std::map<int32_t, ObjectIndex> convNodes;
+  if (nodeSeq && *nodeSeq > 0) {
+    UE3_TRY_ASSIGN(const std::vector<Property> *sp, level.props(*nodeSeq));
+    if (const Property *objects = find(*sp, "SequenceObjects")) {
+      for (const Value &v : objects->value.items) {
+        if (level.className(v.i) == "BioSeqEvt_ConvNode") {
+          if (std::optional<int32_t> id = level.intOf(v.i, "m_nNodeID")) {
+            convNodes[*id] = v.i;
+          }
+        }
+      }
+    }
+  }
+  struct Node {
+    int32_t id, text;
+    float seconds;
+    std::optional<int32_t> sets;
+  };
+  std::vector<Node> nodes;
+  for (const EntrySpec &e : spec.entries) {
+    nodes.push_back({e.id, e.text, e.seconds, e.sets});
+  }
+  for (const ReplySpec &r : spec.replies) {
+    nodes.push_back({r.id, r.text, r.seconds, r.sets});
+  }
+  expect(convNodes.size() == nodes.size(),
+         std::to_string(convNodes.size()) + " ConvNodes for " +
+             std::to_string(nodes.size()) + " nodes");
+  for (const Node &n : nodes) {
+    std::string what = "node " + std::to_string(n.id);
+    auto it = convNodes.find(n.id);
+    if (it == convNodes.end()) {
+      problems.push_back(what + ": no ConvNode");
+      continue;
+    }
+    ObjectIndex cn = it->second;
+    expect(level.intOf(cn, "m_nConvResRefID") == spec.resRefId, what + ": res ref");
+    std::vector<ObjectIndex> started = level.targets(cn, "Started");
+    std::vector<ObjectIndex> interps;
+    std::copy_if(started.begin(), started.end(), std::back_inserter(interps),
+                 [&](ObjectIndex o) { return level.className(o) == "SeqAct_Interp"; });
+    ObjectIndex interp = interps.size() == 1 ? interps[0] : 0;
+    std::vector<ObjectIndex> data =
+        interp ? level.variables(interp, "Data") : std::vector<ObjectIndex>{};
+    ObjectIndex d = data.size() == 1 ? data[0] : 0;
+    float length = -1;
+    int32_t line = INT32_MIN;
+    if (d > 0) {
+      UE3_TRY_ASSIGN(const std::vector<Property> *dp, level.props(d));
+      if (const Property *l = find(*dp, "InterpLength")) {
+        length = l->value.f;
+      }
+      for (ObjectIndex group : level.children(d)) {
+        for (ObjectIndex track : level.children(group)) {
+          if (level.className(track) == "BioEvtSysTrackVOElements") {
+            line = level.intOf(track, "m_nStrRefID").value_or(INT32_MIN);
+          }
+        }
+      }
+    }
+    expect(length == n.seconds, what + ": length");
+    expect(line == n.text, what + ": line");
+    std::vector<ObjectIndex> completed = interp ? level.targets(interp, "Completed")
+                                                : std::vector<ObjectIndex>{};
+    expect(std::any_of(completed.begin(), completed.end(),
+                       [&](ObjectIndex o) {
+                         return level.className(o) == "BioSeqAct_EndCurrentConvNode";
+                       }),
+           what + ": Completed doesn't end the node");
+    std::vector<int32_t> bools;
+    for (ObjectIndex o : started) {
+      if (std::optional<int32_t> b = level.setsBool(o)) {
+        bools.push_back(*b);
+      }
+    }
+    expect(bools == (n.sets ? std::vector<int32_t>{*n.sets} : std::vector<int32_t>{}),
+           what + ": sets the wrong bools");
+  }
+
+  // The start branch.
+  std::vector<ObjectIndex> checks;
+  for (size_t i = 0; i < p.exports.size(); i++) {
+    ObjectIndex o = ObjectIndex(i + 1);
+    if (level.className(o) == "BioSeqAct_PMCheckConditional" &&
+        level.intOf(o, "m_nIndex") == spec.conditional) {
+      checks.push_back(o);
+    }
+  }
+  expect(checks.size() == 1, std::to_string(checks.size()) + " checks of " +
+                                 std::to_string(spec.conditional));
+  if (checks.size() == 1) {
+    ObjectIndex check = checks[0];
+    std::vector<ObjectIndex> siblings = level.children(p.exports[size_t(check) - 1].outer);
+    std::string cond = std::to_string(spec.conditional);
+    if (spec.beforeStart) {
+      ObjectIndex like = startLike(level, spec, siblings);
+      std::vector<ObjectIndex> linking;
+      for (ObjectIndex s : siblings) {
+        if (level.linksTo(s, like)) {
+          linking.push_back(s);
+        }
+      }
+      expect(like && linking == std::vector<ObjectIndex>{check},
+             "something other than the check still links to the start of " + spec.startLike);
+      expect(level.targets(check, "False") == std::vector<ObjectIndex>{like},
+             cond + " False doesn't go to " + spec.startLike);
+    }
+    else {
+      std::vector<ObjectIndex> after;
+      for (ObjectIndex s : siblings) {
+        if (level.className(s) == "BioSeqAct_PMCheckConditional" &&
+            level.intOf(s, "m_nIndex") == spec.after) {
+          after.push_back(s);
+        }
+      }
+      expect(after.size() == 1 && level.targets(after[0], *spec.afterOutput) ==
+                                      std::vector<ObjectIndex>{check},
+             std::to_string(*spec.after) + " " + *spec.afterOutput +
+                 " doesn't go to the check");
+    }
+    std::vector<ObjectIndex> played = level.targets(check, "True");
+    expect(played.size() == 1 && level.setsBool(played[0]) == spec.played,
+           cond + " True doesn't set " + std::to_string(spec.played));
+    std::vector<ObjectIndex> start = played.size() == 1 ? level.targets(played[0], "Out")
+                                                        : std::vector<ObjectIndex>{};
+    bool starts = start.size() == 2 && start[0] == start[1] &&
+                  level.className(start[0]) == "SFXSeqAct_StartConversation" &&
+                  level.intOf(start[0], "Conv") == conv;
+    expect(starts, "the played bool doesn't start the conversation");
+    if (spec.beforeStart && starts) {
+      ObjectIndex like = startLike(level, spec, siblings);
+      std::vector<ObjectIndex> rejoin = level.targets(like, "Out");
+      for (const char *output : {"Out", "Failed"}) {
+        std::vector<ObjectIndex> ours = level.targets(start[0], output);
+        expect(std::all_of(rejoin.begin(), rejoin.end(),
+                           [&](ObjectIndex o) {
+                             return std::find(ours.begin(), ours.end(), o) != ours.end();
+                           }),
+               std::string("our start's ") + output + " doesn't rejoin " + spec.startLike +
+                   "'s Out");
+      }
+    }
+  }
+  return problems;
+}
+
+Result<std::vector<std::string>> checkHostChanges(const ConversationSpec &spec,
+                                                  const Package &host,
+                                                  const PackageComparison &c,
+                                                  Schemas &schemas)
+{
+  std::vector<std::string> problems;
+  for (const std::string &key : c.onlyInA) {
+    problems.push_back("export removed: " + key);
+  }
+  for (const std::string &key : c.importsOnlyInA) {
+    problems.push_back("import removed: " + key);
+  }
+  Level level(host, schemas);
+  // Before a start, the objects that linked to it may change.
+  std::set<ObjectIndex> relinked;
+  if (spec.beforeStart) {
+    for (size_t i = 0; i < host.exports.size(); i++) {
+      ObjectIndex o = ObjectIndex(i + 1);
+      if (level.className(o) == "Sequence" && host.objectName(o) == spec.sequence) {
+        std::vector<ObjectIndex> objects = level.sequenceObjects(o);
+        ObjectIndex like = startLike(level, spec, objects);
+        for (ObjectIndex s : objects) {
+          if (like && level.linksTo(s, like)) {
+            relinked.insert(s);
+          }
+        }
+      }
+    }
+  }
+  for (const ExportDifference &d : c.differ) {
+    ObjectIndex o = ObjectIndex(d.a + 1);
+    std::string cls = level.className(o);
+    bool allowed = cls == "ShaderCache" ||
+                   (cls == "Sequence" && host.objectName(o) == spec.sequence) ||
+                   relinked.count(o) ||
+                   (spec.after && cls == "BioSeqAct_PMCheckConditional" &&
+                    level.intOf(o, "m_nIndex") == spec.after);
+    if (!allowed) {
+      problems.push_back("changed outside the splice: " + d.key);
+    }
+  }
+  return problems;
+}
+
+} // namespace melevel::app

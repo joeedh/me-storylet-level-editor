@@ -12,6 +12,7 @@
 #include "cli/commands.h"
 #include "cli/load.h"
 
+#include "ue3/compare.h"
 #include "ue3/file.h"
 #include "ue3/offsets.h"
 #include "ue3/package.h"

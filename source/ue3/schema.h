@@ -54,6 +54,8 @@ const char *propKindName(PropKind kind);
 bool propKindOf(std::string_view className, PropKind &kind);
 
 struct StructDef;
+/** A property value (`properties.h`), which defaults are read as. */
+struct Property;
 
 namespace PropFlags {
 constexpr uint64_t Net = 0x20;
@@ -95,6 +97,11 @@ struct StructDef {
   uint32_t structFlags = 0;
   const StructDef *super = nullptr;
   std::vector<std::unique_ptr<PropDef>> members;
+  /** The export that defines it, and its package; null for a native-only class. */
+  const Package *package = nullptr;
+  ObjectIndex index = 0;
+  /** A struct's: where its defaults, a tagged list, start in its export's data. */
+  size_t defaultsAt = 0;
 
   /** Binary rather than tagged: Immutable, or ImmutableWhenCooked (packages are cooked). */
   bool immutable() const
@@ -128,6 +135,23 @@ public:
   /** The class of `package`'s export `i` (0-based). An error for a class export itself. */
   Result<const StructDef *> classOfExport(const Package &package, size_t i);
 
+  /** The class or struct with this path ("Engine.SeqVarLink", "SFXGame.BioConversation"). */
+  Result<const StructDef *> byPath(std::string_view path);
+
+  /** A struct's defaults, as its script package records them. */
+  Result<const std::vector<Property> *> structDefaults(const StructDef &def);
+  /**
+   * A class's default object (`Default__<class>` in its script package) and its
+   * properties. An error for a native-only class, which has none.
+   */
+  Result<const std::vector<Property> *> classDefaults(const StructDef &def);
+
+  /**
+   * The full path of the object `index` names in a script package this loaded:
+   * "<package>.<path>" for an export of it, the path itself for an import.
+   */
+  std::string fullPath(const Package &package, ObjectIndex index) const;
+
 private:
   Result<const StructDef *> build(const Package &package, ObjectIndex exportIndex);
   Result<std::unique_ptr<PropDef>> buildProp(const Package &package, ObjectIndex exportIndex);
@@ -147,6 +171,9 @@ private:
   std::map<std::pair<const Package *, ObjectIndex>, bool> building_;
   std::map<const Package *, std::map<std::string, ObjectIndex, std::less<>>> paths_;
   std::map<std::string, std::unique_ptr<StructDef>, std::less<>> intrinsics_;
+  std::map<const StructDef *, std::vector<Property>> defaults_;
+  /** Each script package's name, as first asked for ("Engine"). */
+  std::map<const Package *, std::string> packageNames_;
 };
 
 /**

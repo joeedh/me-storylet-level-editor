@@ -74,16 +74,24 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
       (`Package::writeUncompressed`). `offsets.h` finds the file offsets stored in
       export data (bulk data, the shader cache), which the writer sets from each export's
       new position; a class not known to be free of them stops the write.
-      `property_writer.h` writes a tagged list back, building each tag from the schema
-      (`sameValues` in `properties.h` compares two lists by value).
-      `Package`'s edits (add a name, import or export, replace an export's data) each
-      have an exact inverse. `package_diff.h` finds the edits between a package and one
-      built from it.
+      `property_writer.h` writes a tagged list back, building each tag from the schema.
+      `compare.h` compares lists and whole packages by value, pairing exports by path and
+      class. `Package`'s edits (add a name, import or export, replace an export's data)
+      each have an exact inverse. `package_diff.h` finds the edits between a package and
+      one built from it; `package_builder.h` builds additions as values on a copy of a
+      host and writes them into such edits. `values.h` makes property values by hand.
     - `level/`: `editor.h`'s `PackageEditor` runs those edits as coredcc commands, each
       holding only its delta, in a linear history. The package isn't a coredcc block:
       commands hold a pointer to it and run with `runInstance`, so no Library is needed.
       The `Runtime`'s registries are freed only when it is destroyed, so a test lets it
-      go out of scope before `test_end()`, which reports leaks.
+      go out of scope before `test_end()`, which reports leaks. `apply` runs a whole
+      `PackageEdits` as commands.
+    - `kismet/`: `builder.h` creates sequence objects, links and Matinee data as
+      Legendary Explorer does (its numbering, class imports, flags and defaults), so a
+      level built here pairs export by export with one LEC built.
+    - `app/`: the conversation writer (`conversation_writer.h`), its spec
+      (`conversation_spec.h`, the study's `conversation-spec.json`), its checks
+      (`conversation_check.h`), and a small JSON reader.
     - `cli/`: `melevel`. Every command prints one JSON document; errors are
       `{"error": {"message": ...}}` with exit code 1. `--out <file>` writes the result
       to a file instead. `dump` uses the keys of `me-gamedata-export`'s dump. `offsets`
@@ -92,8 +100,10 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
       and an empty export so that every export's data moves. `replay` rebuilds a built
       package from its source through the editor, then undoes and redoes every edit,
       checking each result. `reserialise` writes every export's properties back from the
-      schemas and compares them. Commands that write a package refuse a path inside a
-      game install (`cli/load.h`).
+      schemas and compares them. `compare` compares two packages by value.
+      `add-conversation` builds a spec's conversation into a copy of its host and checks
+      it; `--like` compares it with add-conversation's level. Commands that write a
+      package refuse a path inside a game install (`cli/load.h`).
 - `extern/coredcc/`: coredcc as a submodule, pinned to a commit. Its own submodule is
   litestl. Clone with `--recursive`, or run `git submodule update --init --recursive`.
 - `tests/`: one executable per test on litestl's harness (`test_init`, `test_assert`,
@@ -103,13 +113,14 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
   `std::from_chars`, never anything that reports failure by throwing.
 - Our targets build with `/W4 /WX`.
 - **Tests that read game files** (`le3_reader_matches_lec`, `le3_offsets_match_lec`,
-  `le3_resave_round_trip`, `le3_properties_reserialise`, `le3_edits_replay`) are
-  registered only when
+  `le3_resave_round_trip`, `le3_properties_reserialise`, `le3_edits_replay`,
+  `le3_conversation_matches_builder`) are registered only when
   `MELEVEL_LE3_DIR` (a CMake cache variable, or the environment at configure time) names
   the LE3 game folder and `build/dumps/` holds the exporter's dumps of the packages in
   `tests/le3_packages.json`. `tools/compare_dumps.py`, `tools/compare_offsets.py`,
-  `tools/check_resave.py`, `tools/check_properties.py` and `tools/check_replay.py` run
-  them. Tests that need a
+  `tools/check_resave.py`, `tools/check_properties.py`, `tools/check_replay.py` and
+  `tools/check_conversation.py` run them. The conversation test also needs each case's
+  spec copied into `build/baselines/<case>/`. Tests that need a
   package without the game use `tests/hand_made_package.h`.
 
 ### Build and test

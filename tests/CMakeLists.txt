@@ -3,6 +3,7 @@ melevel_test(test_ue3_reader SOURCES ue3/test_reader.cc DEPS ue3)
 melevel_test(test_ue3_writer SOURCES ue3/test_writer.cc DEPS ue3)
 melevel_test(test_ue3_property_writer SOURCES ue3/test_property_writer.cc DEPS ue3)
 melevel_test(test_level_editor SOURCES level/test_editor.cc DEPS level)
+melevel_test(test_app_conversation_spec SOURCES app/test_conversation_spec.cc DEPS app)
 
 # The CLI. With a PASS_REGULAR_EXPRESSION CTest ignores the exit code, so the failing
 # exit of an unknown command is its own test.
@@ -42,6 +43,11 @@ if(MELEVEL_LE3_DIR AND EXISTS "${MELEVEL_LE3_DIR}/BioGame" AND EXISTS "${MELEVEL
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_properties.py"
       --melevel $<TARGET_FILE:melevel> --game "${MELEVEL_LE3_DIR}"
       --build "${PROJECT_SOURCE_DIR}/build")
+  add_test(NAME le3_conversation_matches_builder
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_conversation.py"
+      --melevel $<TARGET_FILE:melevel> --game "${MELEVEL_LE3_DIR}"
+      --build "${PROJECT_SOURCE_DIR}/build"
+      --scratch "${CMAKE_CURRENT_BINARY_DIR}/le3_conversation/$<CONFIG>")
   add_test(NAME le3_edits_replay
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_replay.py"
       --melevel $<TARGET_FILE:melevel> --game "${MELEVEL_LE3_DIR}"

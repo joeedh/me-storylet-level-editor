@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ue3/package.h"
+#include "ue3/package_diff.h"
 
 #include "coredcc/api/context.h"
 #include "coredcc/base/status.h"
@@ -48,6 +49,13 @@ public:
   coredcc::Status addExport(ue3::ExportEntry entry, std::vector<uint8_t> data);
   /** Replaces export `index`'s data (0-based). */
   coredcc::Status replaceExportData(size_t index, std::vector<uint8_t> data);
+
+  /**
+   * Runs every edit in `edits`, one command each: the names, imports and exports in order,
+   * then the data replacements. Stops at the first that fails, saying which; the ones
+   * before it stay done, and can be undone.
+   */
+  coredcc::Status apply(ue3::PackageEdits edits);
 
   coredcc::Status undo();
   coredcc::Status redo();

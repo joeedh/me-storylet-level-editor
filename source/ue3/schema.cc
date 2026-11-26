@@ -1,6 +1,7 @@
 #include "ue3/schema.h"
 
 #include "ue3/file.h"
+#include "ue3/properties.h"
 
 #include <cctype>
 
@@ -230,7 +231,71 @@ Result<const Package *> Schemas::scriptPackage(const std::string &name)
   auto owned = std::make_unique<Package>(std::move(package).value());
   const Package *p = owned.get();
   packages_[key] = std::move(owned);
+  packageNames_[p] = name;
   return p;
+}
+
+Result<const StructDef *> Schemas::byPath(std::string_view path)
+{
+  std::string full(path);
+  size_t dot = full.find('.');
+  if (dot == std::string::npos) {
+    return Error("a path with no package: " + full);
+  }
+  UE3_TRY_ASSIGN(const Package *sp, scriptPackage(full.substr(0, dot)));
+  if (ObjectIndex found = exportByPath(*sp, lower(full.substr(dot + 1)))) {
+    return build(*sp, found);
+  }
+  for (const char *name : kIntrinsic) {
+    if (equalsNoCase(full, name)) {
+      return intrinsic(full);
+    }
+  }
+  return Error("can't find " + full);
+}
+
+Result<const std::vector<Property> *> Schemas::structDefaults(const StructDef &def)
+{
+  if (auto it = defaults_.find(&def); it != defaults_.end()) {
+    return &it->second;
+  }
+  if (def.isClass || !def.package) {
+    return Error(def.path + " isn't a struct with defaults");
+  }
+  auto data = def.package->exportData(size_t(def.index) - 1);
+  UE3_TRY_ASSIGN(std::vector<Property> props,
+                 readTaggedList(*def.package, data, def.defaultsAt, def, true));
+  return &(defaults_[&def] = std::move(props));
+}
+
+Result<const std::vector<Property> *> Schemas::classDefaults(const StructDef &def)
+{
+  if (auto it = defaults_.find(&def); it != defaults_.end()) {
+    return &it->second;
+  }
+  if (!def.isClass || !def.package) {
+    return Error(def.path + " has no class default object");
+  }
+  const Package &p = *def.package;
+  std::string name = "Default__" + def.name;
+  for (size_t i = 0; i < p.exports.size(); i++) {
+    const ExportEntry &e = p.exports[i];
+    if (e.classIndex == def.index && equalsNoCase(p.nameText(e.name), name)) {
+      UE3_TRY_ASSIGN(ExportProperties read, readExportProperties(p, i, *this));
+      return &(defaults_[&def] = std::move(read.props));
+    }
+  }
+  return Error(def.path + " has no " + name);
+}
+
+std::string Schemas::fullPath(const Package &package, ObjectIndex index) const
+{
+  if (index > 0) {
+    auto it = packageNames_.find(&package);
+    std::string root = it == packageNames_.end() ? "?" : it->second;
+    return root + "." + package.objectPath(index);
+  }
+  return package.objectPath(index);
 }
 
 ObjectIndex Schemas::exportByPath(const Package &package, const std::string &lowerPath)
@@ -348,6 +413,8 @@ Result<const StructDef *> Schemas::build(const Package &package, ObjectIndex ind
   def->name = package.objectName(index);
   def->path = package.objectPath(index);
   def->isClass = e.classIndex == 0;
+  def->package = &package;
+  def->index = index;
   if (!def->isClass && package.className(e.classIndex) != "ScriptStruct") {
     return Error("it is a " + package.className(e.classIndex) + ", not a class or struct")
         .within(label);
@@ -371,6 +438,7 @@ Result<const StructDef *> Schemas::build(const Package &package, ObjectIndex ind
   r.bytes(size_t(storage < 0 ? 0 : storage));
   if (!def->isClass) {
     def->structFlags = r.u32();
+    def->defaultsAt = r.pos();
   }
   if (r.failed() || storage < 0) {
     return Error(r.failed() ? r.status().error().message() : "a negative script size")

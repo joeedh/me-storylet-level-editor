@@ -37,6 +37,8 @@ std::string toolVersion();
 std::optional<std::filesystem::path> gameDir(const Args &args);
 
 int version(const Args &args);
+int addConversation(const Args &args);
+int compare(const Args &args);
 int dump(const Args &args);
 int offsets(const Args &args);
 int replay(const Args &args);

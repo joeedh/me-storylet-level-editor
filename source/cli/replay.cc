@@ -113,29 +113,15 @@ int replay(const Args &args)
   Package work = a.package;
   coredcc::Runtime rt;
   level::PackageEditor editor(rt, work);
-  std::string editError;
-  auto note = [&](coredcc::Status s, const std::string &what) {
-    if (!s.ok() && editError.empty()) {
-      editError = what + ": " + s.message();
-    }
-  };
-  PackageEdits &e = edits.value();
-  for (const FString &n : e.names) {
-    note(editor.addName(n), "adding name " + n.text);
+  // The counts are reported; the edits themselves move into the commands.
+  const PackageEdits &e = edits.value();
+  size_t names = e.names.size(), imports = e.imports.size(), exports = e.exports.size();
+  std::vector<size_t> replaced;
+  for (const PackageEdits::ReplacedData &r : e.replaced) {
+    replaced.push_back(r.index);
   }
-  for (const ImportEntry &im : e.imports) {
-    note(editor.addImport(im), "adding an import");
-  }
-  for (PackageEdits::AddedExport &x : e.exports) {
-    note(editor.addExport(x.entry, std::move(x.data)),
-         "adding export " + std::to_string(work.exports.size() + 1));
-  }
-  for (PackageEdits::ReplacedData &r : e.replaced) {
-    note(editor.replaceExportData(r.index, std::move(r.data)),
-         "replacing export " + std::to_string(r.index + 1) + "'s data");
-  }
-  if (!editError.empty()) {
-    return printError(editError);
+  if (coredcc::Status s = editor.apply(std::move(edits).value()); !s.ok()) {
+    return printError(s.message());
   }
   int steps = editor.steps();
   uint64_t memoryUsed = editor.memoryUsed();
@@ -171,12 +157,12 @@ int replay(const Args &args)
   fileInfo(w, "source", a);
   fileInfo(w, "built", b);
   w.key("edits").beginObject();
-  w.key("names").integer(int64_t(e.names.size()));
-  w.key("imports").integer(int64_t(e.imports.size()));
-  w.key("exports").integer(int64_t(e.exports.size()));
+  w.key("names").integer(int64_t(names));
+  w.key("imports").integer(int64_t(imports));
+  w.key("exports").integer(int64_t(exports));
   w.key("replacedData").beginArray();
-  for (const PackageEdits::ReplacedData &r : e.replaced) {
-    w.integer(int64_t(r.index + 1));
+  for (size_t index : replaced) {
+    w.integer(int64_t(index + 1));
   }
   w.endArray();
   w.endObject();

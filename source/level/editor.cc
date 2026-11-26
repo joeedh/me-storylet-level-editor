@@ -287,6 +287,35 @@ Status PackageEditor::replaceExportData(size_t index, std::vector<uint8_t> data)
   return run(executor_, ctx_, kReplaceExportData, c);
 }
 
+Status PackageEditor::apply(ue3::PackageEdits edits)
+{
+  auto failed = [](const Status &s, const std::string &what) {
+    return Status::error(s.code(), (what + ": " + s.message()).c_str());
+  };
+  for (ue3::FString &n : edits.names) {
+    std::string text = n.text;
+    if (Status s = addName(std::move(n)); !s.ok()) {
+      return failed(s, "adding the name " + text);
+    }
+  }
+  for (ue3::ImportEntry &im : edits.imports) {
+    if (Status s = addImport(im); !s.ok()) {
+      return failed(s, "adding import " + std::to_string(package_.imports.size() + 1));
+    }
+  }
+  for (ue3::PackageEdits::AddedExport &x : edits.exports) {
+    if (Status s = addExport(x.entry, std::move(x.data)); !s.ok()) {
+      return failed(s, "adding export " + std::to_string(package_.exports.size() + 1));
+    }
+  }
+  for (ue3::PackageEdits::ReplacedData &r : edits.replaced) {
+    if (Status s = replaceExportData(r.index, std::move(r.data)); !s.ok()) {
+      return failed(s, "replacing export " + std::to_string(r.index + 1) + "'s data");
+    }
+  }
+  return Status();
+}
+
 Status PackageEditor::undo() { return executor_.undo(ctx_); }
 
 Status PackageEditor::redo() { return executor_.redo(ctx_); }

@@ -1,5 +1,6 @@
 // The property writer against a hand-made schema and name table, with no game files.
 
+#include "ue3/compare.h"
 #include "ue3/package.h"
 #include "ue3/properties.h"
 #include "ue3/property_writer.h"
@@ -221,12 +222,12 @@ std::vector<uint8_t> expectedThing()
   return std::move(w).take();
 }
 
-bool fails(const NameIndex &names, const StructDef &owner, std::vector<Property> props)
+bool fails(NameIndex &names, const StructDef &owner, std::vector<Property> props)
 {
   return !writeTaggedList(names, owner, props, false).ok();
 }
 
-void testNameIndex(const NameIndex &names)
+void testNameIndex(NameIndex &names)
 {
   auto is = [&](const char *text, int32_t index, int32_t number) {
     auto n = names.find(text);
@@ -241,7 +242,7 @@ void testNameIndex(const NameIndex &names)
   test_assert(!names.find("Nothing"));
 }
 
-void testWrite(const NameIndex &names, const Schema &s)
+void testWrite(NameIndex &names, const Schema &s)
 {
   auto out = writeTaggedList(names, s.thing, thingProps(), false);
   test_assert(out.ok());
@@ -262,7 +263,7 @@ void testWrite(const NameIndex &names, const Schema &s)
   test_assert(empty.ok() && empty.value().size() == 8);
 }
 
-void testRefusals(const NameIndex &names, const Schema &s)
+void testRefusals(NameIndex &names, const Schema &s)
 {
   // A property the class lacks, even with a tag type to write it from.
   Property nope = prop("Nope", intValue(1));
@@ -288,7 +289,7 @@ void testRefusals(const NameIndex &names, const Schema &s)
   test_assert(fails(names, s.thing, {prop("Ghost", intValue(1))}));
 }
 
-void testNativeOnly(const NameIndex &names, const Schema &s)
+void testNativeOnly(NameIndex &names, const Schema &s)
 {
   // A native-only class's properties are written as their tags say, in the given order.
   Property zed = prop("Zed", floatValue(0.5f));
@@ -319,7 +320,7 @@ void testSameValues()
     }
   }
   test_assert(!sameValues(a, b, &where));
-  test_assert(where == "BaseValue");
+  test_assert(where == "BaseValue: 7, not 8");
   // A binary struct's members are compared in order.
   std::vector<Property> c = thingProps(), d = thingProps();
   std::swap(d[4].value.props[0], d[4].value.props[1]);

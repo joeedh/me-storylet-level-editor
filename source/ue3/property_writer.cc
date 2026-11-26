@@ -72,7 +72,7 @@ bool fits(ValueKind value, PropKind kind, bool hasEnum)
 /** Writes one export's tagged lists, the counterpart of the reader's `PropertyReader`. */
 class PropertyWriter {
 public:
-  PropertyWriter(const NameIndex &names, bool keepTransients)
+  PropertyWriter(NameSource &names, bool keepTransients)
       : names_(names), keepTransients_(keepTransients)
   {
   }
@@ -94,7 +94,7 @@ private:
 
   Status name(std::string_view text, ByteWriter &w)
   {
-    std::optional<NameRef> n = names_.find(text);
+    std::optional<NameRef> n = names_.name(text);
     if (!n) {
       return Error("the name '" + std::string(text) + "' isn't in the name table");
     }
@@ -107,7 +107,7 @@ private:
     w.i32(n.number);
   }
 
-  const NameIndex &names_;
+  NameSource &names_;
   bool keepTransients_;
   /** The definitions `fromTag` made: their tags are written as they were recorded. */
   std::set<const PropDef *> recorded_;
@@ -372,12 +372,26 @@ Status PropertyWriter::element(const PropDef &def, bool inBinary, const Value &v
 
 } // namespace
 
-NameIndex::NameIndex(const Package &package)
+NameIndex::NameIndex(const std::vector<FString> &names)
 {
-  for (size_t i = 0; i < package.names.size(); i++) {
-    // The first of two entries differing only in case wins, as the engine's lookup does.
-    byText_.emplace(lower(package.names[i].text), int32_t(i));
+  for (size_t i = 0; i < names.size(); i++) {
+    add(names[i].text, int32_t(i));
   }
+}
+
+std::optional<int32_t> NameIndex::exact(std::string_view text) const
+{
+  auto it = byText_.find(lower(text));
+  if (it == byText_.end()) {
+    return std::nullopt;
+  }
+  return it->second;
+}
+
+void NameIndex::add(std::string_view text, int32_t index)
+{
+  // The first of two entries differing only in case wins, as the engine's lookup does.
+  byText_.emplace(lower(text), index);
 }
 
 std::optional<NameRef> NameIndex::find(std::string_view text) const
@@ -407,7 +421,7 @@ std::optional<NameRef> NameIndex::find(std::string_view text) const
   return NameRef{it->second, 0};
 }
 
-Result<std::vector<uint8_t>> writeTaggedList(const NameIndex &names, const StructDef &owner,
+Result<std::vector<uint8_t>> writeTaggedList(NameSource &names, const StructDef &owner,
                                              const std::vector<Property> &props,
                                              bool keepTransients)
 {
@@ -418,7 +432,7 @@ Result<std::vector<uint8_t>> writeTaggedList(const NameIndex &names, const Struc
 }
 
 Result<std::vector<uint8_t>> writeExportProperties(const Package &package, size_t i,
-                                                   Schemas &schemas, const NameIndex &names,
+                                                   Schemas &schemas, NameSource &names,
                                                    const ExportProperties &read,
                                                    const std::vector<Property> &props)
 {

@@ -21,16 +21,32 @@
  */
 namespace ue3 {
 
-/** Finds names in a package's table by their text, as `Package::nameText` writes them. */
-class NameIndex {
+/** Where a writer gets the reference for a name's text: found in a table, or added to it. */
+class NameSource {
 public:
-  explicit NameIndex(const Package &package);
+  virtual ~NameSource() = default;
+  /** The reference for `text`, or nothing if there is none and it can't be added. */
+  virtual std::optional<NameRef> name(std::string_view text) = 0;
+};
+
+/** Finds names in a package's table by their text, as `Package::nameText` writes them. */
+class NameIndex : public NameSource {
+public:
+  explicit NameIndex(const std::vector<FString> &names);
+  explicit NameIndex(const Package &package) : NameIndex(package.names) {}
 
   /**
    * The reference for `text`. "Foo_3" is "Foo" with number 4 when the table holds "Foo";
-   * otherwise the whole text with number 0. Nothing if neither is in the table.
+   * otherwise the whole text with number 0. Nothing if neither is in the table. Names
+   * compare without case, as the engine's do.
    */
   std::optional<NameRef> find(std::string_view text) const;
+  std::optional<NameRef> name(std::string_view text) override { return find(text); }
+  /** The table entry holding exactly `text` (any case), with no number split off. */
+  std::optional<int32_t> exact(std::string_view text) const;
+
+  /** Records that the table's entry `index` now holds `text`. */
+  void add(std::string_view text, int32_t index);
 
 private:
   std::map<std::string, int32_t, std::less<>> byText_;
@@ -49,7 +65,7 @@ private:
  * Binary structs hold their transient members only in a class default object
  * (`keepTransients`), as the reader reads them.
  */
-Result<std::vector<uint8_t>> writeTaggedList(const NameIndex &names, const StructDef &owner,
+Result<std::vector<uint8_t>> writeTaggedList(NameSource &names, const StructDef &owner,
                                              const std::vector<Property> &props,
                                              bool keepTransients);
 
@@ -58,7 +74,7 @@ Result<std::vector<uint8_t>> writeTaggedList(const NameIndex &names, const Struc
  * the list are kept. `read` is what `readExportProperties` read from it.
  */
 Result<std::vector<uint8_t>> writeExportProperties(const Package &package, size_t i,
-                                                   Schemas &schemas, const NameIndex &names,
+                                                   Schemas &schemas, NameSource &names,
                                                    const ExportProperties &read,
                                                    const std::vector<Property> &props);
 

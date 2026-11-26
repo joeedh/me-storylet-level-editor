@@ -2,11 +2,13 @@
 # C++ standard library (and, at run time on Windows, the game's Oodle DLL).
 melevel_library(ue3
   SOURCES
+    compare.cc
     file.cc
     oodle.cc
     offsets.cc
     package.cc
     package_diff.cc
+    package_builder.cc
     package_edit.cc
     package_write.cc
     properties.cc
@@ -16,5 +18,6 @@ melevel_library(ue3
     schema.cc
     sha256.cc
     text.cc
+    values.cc
     writer.cc
 )
