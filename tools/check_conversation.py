@@ -34,12 +34,14 @@ def main():
     build = os.path.abspath(args.build)
     with open(args.cases, encoding="utf-8") as f:
         cases = json.load(f)["conversations"]
-    expand = lambda p: p.replace("{game}", args.game).replace("{build}", build)
+    repo = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    expand = lambda p: (p.replace("{game}", args.game).replace("{build}", build)
+                        .replace("{repo}", repo))
 
     failed = 0
     for i, case in enumerate(cases):
         spec, like = expand(case["spec"]), expand(case["like"])
-        label = os.path.relpath(spec, build) if spec.startswith(build) else spec
+        label = os.path.relpath(spec, repo)
         out = os.path.join(args.scratch, f"conversation-{i}")
         os.makedirs(out, exist_ok=True)
         run = subprocess.run([os.path.abspath(args.melevel), "add-conversation", spec, out,

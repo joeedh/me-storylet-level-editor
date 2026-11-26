@@ -11,7 +11,8 @@ and undo and redo exactly. Step 6 is done: every export of the 10 vanilla packag
 written back from the schemas byte-equal, the builder's classes included. Step 7 is done:
 the conversation writer builds both cases from their specs, and each level matches
 add-conversation's export by export, apart from one editor-only property. Step 9 is done
-too: both levels play correctly in game. Step 8 is next.
+too: both levels play correctly in game. Step 8 is done: two more specs cover the options
+the cases don't use, and match the builder's levels the same way. Step 10 is next.
 
 ## Goal
 
@@ -490,6 +491,27 @@ On the two hosts and their `_LOC_INT` templates:
 8. **Paths the cases don't cover:** a node with no bool, no diagnostics, given face sets,
    `REPLY_AUTOCONTINUE`, and a skippable entry. Each is built by both tools from a small
    spec and compared as in step 7, or dropped from the writer and from the spec.
+
+   **Done 2026-11-26:** none was dropped. Two specs on Tali's host, in
+   `tests/conversations/`, cover between them:
+    - `tali-variants.json`: a skippable entry, a transition on an entry (Legion's is on
+      a reply), a `REPLY_AUTOCONTINUE` reply with no string, nodes with no bool, no
+      diagnostics, and given face sets. The face sets are `norhen_tali_ambs_a`'s, from a
+      package the host doesn't import yet, so its package import is created too.
+    - `tali-diagnostics.json`: only the `Failed` diagnostic, `stage: copy` after a check
+      (Legion's copy is before a start), and one entry with no replies and no bool.
+    - **Results:**
+        - Built by both tools, they match export by export by value, with the same
+          imports, apart from `ObjName`: 1,116 of 1,117 exports equal, and 1,095 of 1,096.
+        - A dump of our levels shows each option set, so a match isn't from an option
+          being ignored by both tools.
+        - Both are cases of the ctest `le3_conversation_matches_builder`.
+    - **The builder's levels** are in `build/baselines/<case>/run1/`. Each was built twice
+      with byte-identical results (`a5307d09`, `d6db7e51`). The exporter was built at
+      `ff8a08b` into `build/exporter/`, leaving that repo's `bin/` alone. That build
+      reproduces Tali's step 0 baseline byte for byte (`b5c17671`).
+    - **Not played.** Neither level has been in game; the builder's README describes how
+      LE3 plays an autocontinue reply and a skippable unvoiced line.
 9. **In game:** each case on its save, with the interim builders' other outputs installed
    (strings from `add-strings`, the `.cnd`, and for Legion the startup package with
    transition 9000).

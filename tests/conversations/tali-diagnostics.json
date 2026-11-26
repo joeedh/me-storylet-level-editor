@@ -1,0 +1,29 @@
+{
+  "level": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc",
+  "template": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering_LOC_INT.pcc",
+  "templateConversation": "norhen_tali_relationship2_d_D.norhen_tali_relationship2_d_dlg",
+  "package": "talidiag_D",
+  "name": "talidiag_dlg",
+  "resRefId": 90014,
+  "sequence": "Tali",
+  "after": 847,
+  "afterOutput": "False",
+  "startLike": "norhen_tali_relationship2_d_dlg",
+  "stage": "copy",
+  "conditional": 9004,
+  "played": 30027,
+  "entries": [
+    {
+      "id": 9001701,
+      "text": 61250015,
+      "seconds": 6.6,
+      "replies": []
+    }
+  ],
+  "replies": [],
+  "diagnostics": {
+    "out": null,
+    "failed": 30028,
+    "preloadDone": null
+  }
+}

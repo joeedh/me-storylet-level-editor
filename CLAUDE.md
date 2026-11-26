@@ -120,7 +120,9 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
   `tests/le3_packages.json`. `tools/compare_dumps.py`, `tools/compare_offsets.py`,
   `tools/check_resave.py`, `tools/check_properties.py`, `tools/check_replay.py` and
   `tools/check_conversation.py` run them. The conversation test also needs each case's
-  spec copied into `build/baselines/<case>/`. Tests that need a
+  spec copied into `build/baselines/<case>/`, and for the specs in
+  `tests/conversations/`, add-conversation's level of each in
+  `build/baselines/<case>/run1/`. Tests that need a
   package without the game use `tests/hand_made_package.h`.
 
 ### Build and test

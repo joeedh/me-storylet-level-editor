@@ -1,0 +1,53 @@
+{
+  "level": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc",
+  "template": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering_LOC_INT.pcc",
+  "templateConversation": "norhen_tali_relationship2_d_D.norhen_tali_relationship2_d_dlg",
+  "package": "talivariants_D",
+  "name": "talivariants_dlg",
+  "resRefId": 90013,
+  "sequence": "Tali",
+  "after": 847,
+  "afterOutput": "False",
+  "startLike": "norhen_tali_relationship2_d_dlg",
+  "stage": "owner",
+  "conditional": 9003,
+  "played": 30024,
+  "faceSets": {
+    "male": [
+      "norhen_tali_ambs_a_D.FXA_norhen_tali_ambs_a_Player_M",
+      "norhen_tali_ambs_a_D.FXA_norhen_tali_ambs_a_Owner_M",
+      "norhen_tali_ambs_a_D.FXA_norhen_tali_ambs_a_radio_garrus_M"
+    ],
+    "female": [
+      "norhen_tali_ambs_a_D.FXA_norhen_tali_ambs_a_Player_F",
+      "norhen_tali_ambs_a_D.FXA_norhen_tali_ambs_a_Owner_F",
+      "norhen_tali_ambs_a_D.FXA_norhen_tali_ambs_a_radio_garrus_F"
+    ],
+    "nonSpeaker": "norhen_tali_ambs_a_D.FXA_norhen_tali_ambs_a_NonSpkr"
+  },
+  "entries": [
+    {
+      "id": 9001501,
+      "text": 61250010,
+      "seconds": 8.5,
+      "skippable": true,
+      "replies": [
+        {"reply": 0, "paraphrase": 61250019, "category": "REPLY_CATEGORY_AGREE"},
+        {"reply": 1, "paraphrase": 0, "category": "REPLY_CATEGORY_DEFAULT"}
+      ]
+    },
+    {
+      "id": 9001502,
+      "text": 61250012,
+      "seconds": 9.1,
+      "sets": 30025,
+      "transition": 9000,
+      "replies": []
+    }
+  ],
+  "replies": [
+    {"id": 9001601, "text": 61250011, "type": "REPLY_STANDARD", "entries": [1], "seconds": 2.5},
+    {"id": 9001602, "text": 0, "type": "REPLY_AUTOCONTINUE", "entries": [1], "seconds": 0.5,
+     "sets": 30026}
+  ]
+}
