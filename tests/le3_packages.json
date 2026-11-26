@@ -1,0 +1,18 @@
+{
+  "comment": "LE3 packages that melevel's reader is checked against, each with the dump me-gamedata-export wrote of it. {game} is the LE3 game folder, {build} this repo's build/ folder.",
+  "packages": [
+    {"dump": "vanilla-405Engineering.json", "package": "{game}/BioGame/DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc"},
+    {"dump": "vanilla-405Engineering_LOC_INT.json", "package": "{game}/BioGame/DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering_LOC_INT.pcc"},
+    {"dump": "vanilla-204Gth-METR.json", "package": "{game}/BioGame/DLC/DLC_METR_Patch01/CookedPCConsole/BioD_Nor_204Gth.pcc"},
+    {"dump": "vanilla-204Gth_LOC_INT-METR.json", "package": "{game}/BioGame/DLC/DLC_METR_Patch01/CookedPCConsole/BioD_Nor_204Gth_LOC_INT.pcc"},
+    {"dump": "vanilla-204Gth-base.json", "package": "{game}/BioGame/CookedPCConsole/BioD_Nor_204Gth.pcc"},
+    {"dump": "vanilla-204Gth_LOC_INT-base.json", "package": "{game}/BioGame/CookedPCConsole/BioD_Nor_204Gth_LOC_INT.pcc"},
+    {"dump": "extra/405Engineering-base.json", "package": "{game}/BioGame/CookedPCConsole/BioD_Nor_405Engineering.pcc"},
+    {"dump": "extra/405Engineering_LOC_INT-base.json", "package": "{game}/BioGame/CookedPCConsole/BioD_Nor_405Engineering_LOC_INT.pcc"},
+    {"dump": "extra/405Engineering-CON_END.json", "package": "{game}/BioGame/DLC/DLC_CON_END/CookedPCConsole/BioD_Nor_405Engineering.pcc"},
+    {"dump": "extra/405Engineering_LOC_INT-CON_END.json", "package": "{game}/BioGame/DLC/DLC_CON_END/CookedPCConsole/BioD_Nor_405Engineering_LOC_INT.pcc"},
+    {"dump": "talitalks-run1.json", "package": "{build}/baselines/talitalks/run1/BioD_Nor_405Engineering.pcc"},
+    {"dump": "talitalks-uncompressed.json", "package": "{build}/baselines/talitalks/uncompressed/BioD_Nor_405Engineering.pcc"},
+    {"dump": "legion-ceasefire-run1.json", "package": "{build}/baselines/legion-ceasefire/run1/BioD_Nor_204Gth.pcc"}
+  ]
+}

@@ -2,7 +2,8 @@
 
 Status: pressure-tested and revised, 2026-11-25 (see "Review"). Steps 0 and 1 are done:
 the game loads an uncompressed level, and the dump settled which classes store file
-offsets. The dump command waits in an exporter worktree for the user's go-ahead.
+offsets. Step 2's first half (the container and its tables) is done; tagged properties
+and class schemas are next.
 
 ## Goal
 
@@ -182,8 +183,8 @@ On the two hosts and their `_LOC_INT` templates:
       2026-11-24), so the plot writes weren't compared. Output is uncompressed.
     - **Dumps.** A read-only `dump` command in `me-gamedata-export`: a package's tables,
       properties and binary offsets, to compare with.
-      Built 2026-11-25, in the worktree `me-gamedata-export-dump` (branch `dump`), not yet
-      merged: `GameDataExport dump le3 <game dir> <package> <out.json>`. Dumps of the
+      Built 2026-11-25, and merged into the exporter's master (`ff8a08b`):
+      `GameDataExport dump le3 <game dir> <package> <out.json>`. Dumps of the
       eleven packages are in `build/dumps/`, each byte-identical when run twice. LEC
       parsed every export, and its binary parsers round-trip every vanilla export
       exactly. Tali's compressed baseline and its uncompressed copy differ only in the
@@ -210,6 +211,16 @@ On the two hosts and their `_LOC_INT` templates:
 2. **Read LE3 packages:** the header, Oodle chunks, the name, import and export tables,
    tagged properties, and class schemas from `SFXGame.pcc` and `Engine.pcc`. Compare
    with the LEC dump of both hosts and both templates.
+    - **The container, done 2026-11-25:** `melevel dump <package> --game <dir>` reads the
+      header, the chunks (through the game's Oodle, fuzz-safe), the four tables, and
+      export data, and writes them with the exporter dump's keys.
+      `tools/compare_dumps.py` compares every field both write. All 13 packages in
+      `tests/le3_packages.json` match: both hosts and both `204Gth` copies, the
+      `405Engineering` copies in the base game and `DLC_CON_END`, every one's `_LOC_INT`,
+      and the Tali and Legion baselines, compressed and not. It is the ctest
+      `le3_reader_matches_lec`, registered when `MELEVEL_LE3_DIR` and the dumps exist.
+    - **Next:** tagged properties, which need the class schemas for arrays and
+      immutable structs.
 3. **Write a package back unchanged,** uncompressed. Check:
     - each export's data, the name table and the import table equal the source's;
     - in game, both hosts still load and their usual talk plays.

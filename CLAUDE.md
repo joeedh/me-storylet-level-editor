@@ -65,9 +65,12 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
 
 - `source/<layer>/`, include root `source/`. So far:
     - `ue3/`: packages. `result.h` is its error type (`Status`, `Result<T>`, `UE3_TRY`),
-      since `ue3` can't use coredcc's.
+      since `ue3` can't use coredcc's. `package.h` reads a package's header, chunks and
+      tables; `reader.h` is a bounds-checked reader whose first error sticks; `oodle.h`
+      loads the game's DLL.
     - `cli/`: `melevel`. Every command prints one JSON document; errors are
-      `{"error": {"message": ...}}` with exit code 1.
+      `{"error": {"message": ...}}` with exit code 1. `--out <file>` writes the result
+      to a file instead. `dump` uses the keys of `me-gamedata-export`'s dump.
 - `extern/coredcc/`: coredcc as a submodule, pinned to a commit. Its own submodule is
   litestl. Clone with `--recursive`, or run `git submodule update --init --recursive`.
 - `tests/`: one executable per test on litestl's harness (`test_init`, `test_assert`,
@@ -76,6 +79,10 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
   user's decision, 2026-11-25). Use the `error_code` overloads of `std::filesystem` and
   `std::from_chars`, never anything that reports failure by throwing.
 - Our targets build with `/W4 /WX`.
+- **Tests that read game files** (`le3_reader_matches_lec`) are registered only when
+  `MELEVEL_LE3_DIR` (a CMake cache variable, or the environment at configure time) names
+  the LE3 game folder and `build/dumps/` holds the exporter's dumps of the packages in
+  `tests/le3_packages.json`. `tools/compare_dumps.py` runs the comparison.
 
 ### Build and test
 
@@ -84,7 +91,8 @@ environment (from Git Bash, set `MSYS_NO_PATHCONV=1`, or use PowerShell). Preset
 `native-clang` (clang-cl) and `native-msvc`, Ninja Multi-Config, with `-debug` and
 `-release` (RelWithDebInfo) build and test presets. Output goes to `build/<preset>/`.
 
-- Configure: `extern\coredcc\tools\devshell.cmd cmake --preset native-clang`
+- Configure: `extern\coredcc\tools\devshell.cmd cmake --preset native-clang
+  -DMELEVEL_LE3_DIR=<LE3 game folder>`
 - Build: `extern\coredcc\tools\devshell.cmd cmake --build --preset native-clang-debug`
 - Test: `extern\coredcc\tools\devshell.cmd ctest --preset native-clang-debug`
 - Before committing code, build and test all four presets.

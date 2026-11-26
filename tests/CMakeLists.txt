@@ -1,4 +1,5 @@
 melevel_test(test_ue3_result SOURCES ue3/test_result.cc DEPS ue3)
+melevel_test(test_ue3_reader SOURCES ue3/test_reader.cc DEPS ue3)
 
 # The CLI. With a PASS_REGULAR_EXPRESSION CTest ignores the exit code, so the failing
 # exit of an unknown command is its own test.
@@ -10,3 +11,22 @@ set_tests_properties(cli_unknown_command PROPERTIES
   PASS_REGULAR_EXPRESSION "^\\{\"error\":\\{\"message\":\"unknown command 'nope'")
 add_test(NAME cli_unknown_command_exit COMMAND melevel nope)
 set_tests_properties(cli_unknown_command_exit PROPERTIES WILL_FAIL TRUE)
+
+# The reader against me-gamedata-export's dumps of real packages (tests/le3_packages.json).
+# Needs the game and the dumps, which never leave this machine, so it is registered only
+# when both are there.
+set(MELEVEL_LE3_DIR "$ENV{MELEVEL_LE3_DIR}" CACHE PATH
+  "The LE3 game folder (holding BioGame), for the tests that read game files")
+set(MELEVEL_DUMPS "${PROJECT_SOURCE_DIR}/build/dumps" CACHE PATH
+  "me-gamedata-export's dumps of the packages in tests/le3_packages.json")
+find_package(Python3 COMPONENTS Interpreter)
+if(MELEVEL_LE3_DIR AND EXISTS "${MELEVEL_LE3_DIR}/BioGame" AND EXISTS "${MELEVEL_DUMPS}"
+   AND Python3_Interpreter_FOUND)
+  add_test(NAME le3_reader_matches_lec
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/compare_dumps.py"
+      --melevel $<TARGET_FILE:melevel> --game "${MELEVEL_LE3_DIR}" --dumps "${MELEVEL_DUMPS}"
+      --scratch "${CMAKE_CURRENT_BINARY_DIR}/le3_dumps/$<CONFIG>")
+else()
+  message(STATUS "melevel: no game-file tests (set MELEVEL_LE3_DIR, and have the dumps in "
+                 "${MELEVEL_DUMPS})")
+endif()
