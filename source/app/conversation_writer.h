@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/conversation_probe.h"
 #include "app/conversation_spec.h"
 
 #include "ue3/package.h"
@@ -35,11 +36,13 @@ struct ConversationEdits {
 
 /**
  * The edits that add `spec`'s conversation to `host`. `templatePackage` holds the spec's
- * template conversation.
+ * template conversation. `probe`, if given, holds settings for single nodes that the spec
+ * doesn't have (`conversation_probe.h`); without it, every node is built plainly.
  */
 ue3::Result<ConversationEdits> writeConversation(const ConversationSpec &spec,
                                                  const ue3::Package &host,
                                                  const ue3::Package &templatePackage,
-                                                 ue3::Schemas &schemas);
+                                                 ue3::Schemas &schemas,
+                                                 const ConversationProbe *probe = nullptr);
 
 } // namespace melevel::app

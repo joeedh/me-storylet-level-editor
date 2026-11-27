@@ -1,0 +1,34 @@
+{
+ "version": 1,
+ "conversations": {
+  "taliskip_D.taliskip_dlg": {
+   "9002001": {
+    "completedSets": 30025
+   },
+   "9002002": {
+    "nonTextLine": true,
+    "completedSets": 30028
+   },
+   "9002003": {
+    "nonTextLine": true,
+    "subtitle": 61250105,
+    "completedSets": 30031
+   },
+   "9002004": {
+    "voTrack": false,
+    "completedSets": 30034
+   },
+   "9002005": {
+    "completedSets": 30037
+   },
+   "9002006": {
+    "nonTextLine": true,
+    "completedSets": 30040
+   },
+   "9002007": {
+    "nonTextLine": true,
+    "completedSets": 30044
+   }
+  }
+ }
+}

@@ -1,0 +1,217 @@
+# Skippable unvoiced lines that end by themselves
+
+**Status:** planned 2026-11-26, pressure-tested and revised the same day (see "Review").
+Steps 1 and 2 done; step 3, the play test, next.
+
+## Goal
+
+An unvoiced NPC line that the player can skip, and that ends by itself after its length
+if they don't. The user asked for this on 2026-11-26.
+
+Today the writer makes every spoken entry unskippable (`bSkippable` false), because a
+skippable entry with no VO stays up until the player skips it (study `debugging.md`,
+probe 2). So the player can't skip our lines.
+
+## What is known
+
+From the research and the review of 2026-11-26. Their scripts and data are in the
+session's scratchpad (`skip-research/`, `pressure-skip/`); the findings are copied here.
+
+- **The global setting.**
+    - `SFXGame.BioConversationController` has `var config bool
+      m_bAutoAdvanceSkippableLinesWithNoVO`.
+    - The base `Coalesced.bin` sets it false: `BioGame.xml`, section
+      `sfxgame.bioconversationcontroller`. No official DLC changes it.
+    - Nothing in SFXGame's UnrealScript reads it, or `bNonTextLine`, `bSkippable` or
+      `bAlwaysHideSubtitle`: they are native. The exe is encrypted (EA `.ooa`), so how
+      any of them works can only be seen in game. The same config section has
+      `m_fSubtitleTimingMinimum` 2.0 and `m_fSubtitleTimingModifier` 0.5, which may
+      time a line from its text.
+- **What the global setting would change in vanilla:** probably very little. The
+  research counted 63 skippable entries with text and no VO, but it looked only for
+  `WwiseStream` exports. 54 of the 63 play VO through `VO_<id>_m/f_Play` events, and
+  the combat tutorial's audio is in a WwiseBank. That leaves 9 with no VO: 8 in
+  `tempsf_citadel_docking_v`, a "temp" conversation, and one blank Leviathan line. What
+  the native code counts as VO is unknown.
+- **Overriding config from a DLC mod.**
+    - The mod's `Default_DLC_MOD_<name>.bin` is a Coalesced file. Official DLCs override a
+      base scalar with value type 0 (overwrite).
+    - Mod Manager merges any `ConfigDelta-*.m3cd` in a DLC's `CookedPCConsole` into that
+      DLC's `Default_<DLC>.bin` at install. Section names are like
+      `BioGame.ini SFXGame.BioConversationController`, and `>` overwrites. This is from
+      its source; it hasn't been seen to work.
+- **`bNonTextLine`, a per-line lead.**
+    - 1,351 vanilla skippable entries with no text and no VO set it, and have a ConvNode.
+      In 343 sampled, the Kismet is ours: ConvNode → Interp → `EndCurrentConvNode` on
+      Completed and Reversed. Each also has a VOElements track holding its `srText`.
+      Their matinees carry cameras and gestures too.
+    - That these end by themselves is inferred (they're in cutscenes), not seen.
+    - No vanilla entry has real text and the flag. LEX's tooltip calls it a
+      "non-textline where only Matinee plays no vocals".
+- **Subtitle tracks.** 27 `BioEvtSysTrackSubtitles` tracks are in conversation
+  matinees, in 17 LOC packages, all on voiced lines.
+    - `m_aSubtitleData` items are `{nStrRefID, fLength, bShowAtTop,
+      bUseOnlyAsReplyWheelHint}`, and `m_aTrackKeys` keys are named `SubTitle`.
+    - `citpar_wakeup_relaxed_a` entry 5 has `[VOElements, Subtitles]` in one group.
+    - `citapt_tali_m` entry 11 (Tali's song) is skippable, sets `bAlwaysHideSubtitle`,
+      and shows four strings from its track over 52 s.
+- **Replies:** a skippable unvoiced reply ended by itself in probe 2, though nobody tried
+  to skip one. Replies have `bUnskippable`, not `bSkippable`.
+
+## The probe
+
+**Two runs** of one conversation, on the save the graph test used:
+- **Hands-off:** touch nothing. A line that waits gets 20 s, then one press.
+- **Skip:** press skip once, about 2 s into each of Tali's lines.
+
+A refused skip plays the `ConvError` sound, which tells "refused" from "not pressed".
+Every node gets a bool when it starts (its `sets`), and each of Tali's lines a second
+bool when its Interp completes. So the log shows how long each line was up, whether
+its matinee finished, and whether a line was dropped without playing.
+
+**The conversation:** Tali's lines, each followed by a no-wheel Shepard line.
+- Each Tali line's text names it ("Probe 2: non-text line").
+- Each has a distinct `InterpLength`, 7 s and up, far from any time computed from such
+  short text. A line that ends at its length was ended by its matinee; one that ends
+  at about 2 s was ended by a native text timer.
+
+In order, with the waiting variant late so it can't strand the others:
+
+1. **Control:** `bSkippable` false, as today. Ends at its length; skip refused.
+2. **Non-text:** `bSkippable` true, `bNonTextLine` true.
+3. **Non-text with a subtitle track:** as 2, plus a subtitle track in the line's group,
+   showing a different string ("Probe 3: track subtitle") for the line's length. Seeing
+   one, both or neither string tells which draws the subtitle.
+4. **No VO track:** `bSkippable` true, and no VOElements track in its InterpData.
+5. **Skippable only:** `bSkippable` true. Expected to wait until skipped (probe 2).
+6. **A wheel:** as 2, with two replies, since the wheel is timed against VO.
+7. **The last line:** as 2, with no replies, since the last line has its own timing
+   (`m_fShowLastLineOffset` 5.0).
+
+A Shepard line whose duration comes out short was skipped too, so a press carried over.
+
+**Success:** a variant works if it ends within 0.3 s of its length when untouched, ends
+at the press with no `ConvError` when skipped, and its subtitle shows.
+
+**Probe 2, only if no per-line way works:** the same level with a `ConfigDelta-*.m3cd`
+setting `m_bAutoAdvanceSkippableLinesWithNoVO` to true. Since vanilla barely uses
+unvoiced skippable lines, adopting it is less risky than first thought, but it's
+game-wide, so it's the user's decision.
+
+## Building it
+
+Nothing in the graph says `bNonTextLine`, a subtitle track, a missing VO track or a
+`Completed` bool. They are experiments, kept out of the study's schema until one is
+proven. `skippable` is already in the graph, so the probe graph sets it there.
+
+- **`--probe <file>`** on `build-conversations`:
+    - `{"version": 1, "conversations": {"<package>.<name>": {"<node id>": {...}}}}`,
+      since node ids repeat across conversations;
+    - per spoken node: `nonTextLine` (entries), `subtitle` (a string id: entries),
+      `voTrack: false` (entries), `completedSets` (a bool: entries and replies);
+    - refused: an unknown conversation or node, a silent node (it has no Kismet), and
+      entry-only settings on a reply.
+- **Applied as the node is written:** `entryStruct` and `addNode` both work by node id.
+  An empty probe changes nothing, so the fit tests stay byte-equal.
+- **Checked:** each setting is in the written level, and the output lists the probe's
+  settings, so a probe level is never mistaken for a plain one.
+- **The probe graph** goes in `tests/graphs/` with its probe file beside it, and is a
+  case of `le3_graphs_check`.
+
+## The test setup
+
+- **Mod:** library mod `taliskip`, a copy of `talitwo` with its level replaced. It
+  reuses `talitwo`'s `.cnd`: conditional 9004, whose played bool is 30057. Installing it
+  replaces `talitwo`'s files.
+- **Bools:** 30024 to 30044, 21 of them. In the graph test's save the table ends at
+  30048, so PlotHarness can clear them; the game grows it for 30057. The probe has no
+  diagnostics: the last line's bools mark the end.
+- **Strings:** the probe's own, 61250100 to 61250116, with 61250199 as the silent id,
+  added to the mod's TLKs with `add-strings`. They're below the Mount's TLK ID,
+  61250200. The study allocates ids, so it is told.
+- **Before each run,** the watcher clears 30024–30047 and 30057.
+- **If a line is stuck,** pressing skip or reloading recovers it.
+
+## Steps
+
+1. **Measure** the conversation subtitle tracks above: the group's tracks, the key, and
+   each property's value.
+2. **`--probe`:** its reader with a unit test, the writer's settings, and the checks.
+3. **Build the probe level** and install it, with the user's go-ahead. The user plays
+   the two runs.
+4. **Decide** with the user, from what the probe shows:
+    - a per-line way works: it becomes a graph field, agreed with the study;
+    - none works: probe 2, and the user decides on the global setting.
+
+## Progress
+
+- **Step 1, measured 2026-11-26:** the 20 subtitle tracks in the review's 14 sampled
+  conversation packages.
+    - Every track has the flags of our VO tracks (`0x0007000100000000`, the same as all
+      1,664 VO tracks there) and two properties, `m_aSubtitleData` then `m_aTrackKeys`.
+      One track has neither, and shows nothing.
+    - One key per subtitle, `{KeyName: SubTitle, fTime}`, and one item per key,
+      `{nStrRefID, fLength, bShowAtTop, bUseOnlyAsReplyWheelHint}` in that order.
+      `bShowAtTop` is always false; 9 of 22 items are reply wheel hints, which the probe
+      doesn't use.
+    - Two tracks sit in a group named `Conversation` holding only `[VOElements,
+      Subtitles]`, which is our group plus the track. The rest are in actor groups.
+    - The subtitle's string often differs from the VO track's (Joker's `788467` shows
+      `788468`), and is often shorter than the line (2 s at 13.04 s into a 15.7 s line).
+      So variant 3's distinct string has vanilla precedent.
+    - The probe's track: in the `Conversation` group after the VO track, one key at
+      `fTime` 0, `fLength` the line's length, both flags false.
+- **Step 2, built 2026-11-26:** `app/conversation_probe.h` reads and fits the probe, and
+  `build-conversations --probe` applies it.
+    - `checkConversation` checks each setting, and now checks `bNonTextLine` on every
+      node, false where the probe doesn't set it.
+    - A tamper test got each setting wrong in the writer (with every name still in use, so
+      it compiled): all 13 probed settings were reported, and the build exited 1.
+    - The probe graph is `tests/graphs/tali-skip.json`, made with its probe file by a
+      one-off script, and is a case of `le3_graphs_check`. Its level is `5a95e1da`.
+    - Without a probe, builds are unchanged: the fit tests are still byte-equal.
+
+## Open questions
+
+- **Skipping replies:** untested. The skip run covers the Shepard lines too.
+- **Other candidates,** only if these fail:
+    - `bAlwaysHideSubtitle` with a subtitle track, as Tali's song does;
+    - `SkipConversation`, a console command, run on Completed.
+
+## Review
+
+Pressure test, 2026-11-26: a fresh subagent was given the first draft and the code, and
+tried to falsify it. Each finding, and how the plan changed:
+
+- **"Subtitle tracks: none in LOC conversations" broke.** 27 are in conversation
+  matinees. Step 1 measures those, and Tali's song shows `bAlwaysHideSubtitle`, now an
+  open question.
+- **"63 vanilla lines, mostly the combat tutorial" broke.** The VO test missed Wwise
+  events and banks, and only 9 have no VO. The global setting's risk is restated.
+- **The probe's own `skippable` setting** would have duplicated the graph's and failed
+  the checks. Dropped: the graph sets it.
+- **One run can't show both behaviours,** so there are two runs, a hands-off one and a
+  skip one, with a sound that tells a refused skip apart.
+- **Equal lengths couldn't tell matinee timing from a text timer,** so each line has a
+  distinct length well above 2 s.
+- **A Completed bool on one variant only was a confound,** and a dropped line looked like
+  a short one. Every node now has a start bool and every Tali line a Completed bool.
+- **Lines in sequence can strand or carry a skip.** The waiting variant goes late, and
+  short Shepard lines show a carried press.
+- **A subtitle track showing the line's own string was ambiguous,** so it shows a
+  different one, and every line's text names it.
+- **The wheel and the last line were untested.** Variants 6 and 7 cover them.
+- **Untried candidates:** no VO track is now variant 4; `SkipConversation` is an open
+  question.
+- **Gaps filled:** the probe file's format and refusals, the bools' range and clearing,
+  the mod and the `.cnd`, the strings, recovery, success criteria, and registration.
+
+What survived:
+- the `bNonTextLine` counts and Kismet shape;
+- no vanilla entry with real text and the flag;
+- the global setting's base value, and that no script reads it;
+- Mod Manager's `.m3cd` merge, from its source;
+- that `--probe` fits the writer and leaves an empty build unchanged.
+
+Not checked by anyone: what the native code does with any of the flags, that
+`bNonTextLine` beats end by themselves in game, and that the `.m3cd` merge works.

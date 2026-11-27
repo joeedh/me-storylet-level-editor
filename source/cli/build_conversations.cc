@@ -5,6 +5,10 @@
 // Then the checks: each conversation against its graph, on the level as it stood after
 // it; the level read back against the one in memory; the host's changes, which must each
 // be one some conversation makes; and every command undone and redone.
+//
+// `--probe <file>` adds settings for single nodes that the graph doesn't have
+// (app/conversation_probe.h). The output lists them, so a probe level can't pass for a
+// plain one.
 
 #include "cli/commands.h"
 #include "cli/load.h"
@@ -12,6 +16,7 @@
 
 #include "app/conversation_check.h"
 #include "app/conversation_graph.h"
+#include "app/conversation_probe.h"
 #include "app/conversation_writer.h"
 #include "level/editor.h"
 #include "ue3/compare.h"
@@ -39,6 +44,8 @@ struct BuiltConversation {
   std::string name;
   size_t names = 0, imports = 0, exports = 0, replaced = 0;
   std::vector<std::string> problems;
+  /** The probe's settings, as `node <id>: key=value`. */
+  std::vector<std::string> probed;
 };
 
 /** One level built, checked and written; `ok` if every check passed. */
@@ -92,7 +99,7 @@ std::vector<size_t> order(const std::vector<app::ConversationSpec> &conversation
 }
 
 Result<BuiltLevel> buildLevel(const Args &args, const app::GraphLevel &graph,
-                              const std::filesystem::path &game,
+                              const app::Probe &probe, const std::filesystem::path &game,
                               const std::filesystem::path &outFolder)
 {
   std::filesystem::path bioGame = game / "BioGame";
@@ -121,7 +128,14 @@ Result<BuiltLevel> buildLevel(const Args &args, const app::GraphLevel &graph,
                      loadPackage(args, pathText(bioGame / argPath(spec.templatePackage))));
       t = templates.emplace(spec.templatePackage, std::move(tpl)).first;
     }
-    auto written = app::writeConversation(spec, work, t->second.package, schemas);
+    auto p = probe.find(c.name);
+    const app::ConversationProbe *probed = p == probe.end() ? nullptr : &p->second;
+    for (const auto &[id, node] : probed ? *probed : app::ConversationProbe{}) {
+      for (const std::string &s : node.describe()) {
+        c.probed.push_back("node " + std::to_string(id) + ": " + s);
+      }
+    }
+    auto written = app::writeConversation(spec, work, t->second.package, schemas, probed);
     if (!written.ok()) {
       return Error(written.error().message()).within("building " + c.name);
     }
@@ -134,7 +148,7 @@ Result<BuiltLevel> buildLevel(const Args &args, const app::GraphLevel &graph,
       return Error(st.message()).within("applying " + c.name);
     }
     // Checked now, before a later conversation splices in front of its start.
-    UE3_TRY_ASSIGN(c.problems, app::checkConversation(spec, work, schemas));
+    UE3_TRY_ASSIGN(c.problems, app::checkConversation(spec, work, schemas, probed));
     out.conversations[index] = std::move(c);
   }
 
@@ -196,7 +210,7 @@ int buildConversations(const Args &args)
 {
   if (args.positional.size() != 2) {
     return printError("usage: melevel build-conversations <conversation-graph.json> <output "
-                      "folder> [--game <LE3 game dir>] [--out <file>]");
+                      "folder> [--game <LE3 game dir>] [--probe <probe.json>] [--out <file>]");
   }
   std::optional<std::filesystem::path> game = gameDir(args);
   if (!game) {
@@ -214,9 +228,27 @@ int buildConversations(const Args &args)
     return printError(Error(graph.error().message()).within(args.positional[0]).message());
   }
 
+  app::Probe probe;
+  if (std::optional<std::string> probeArg = args.option("probe")) {
+    auto probeText = readFile(argPath(*probeArg));
+    if (!probeText.ok()) {
+      return printError(probeText.error().message());
+    }
+    const std::vector<uint8_t> &pt = probeText.value();
+    auto read = app::readProbe(
+        std::string_view(reinterpret_cast<const char *>(pt.data()), pt.size()));
+    if (!read.ok()) {
+      return printError(Error(read.error().message()).within(*probeArg).message());
+    }
+    probe = std::move(read).value();
+    if (ue3::Status st = app::checkProbe(probe, graph.value()); !st.ok()) {
+      return printError(Error(st.error().message()).within(*probeArg).message());
+    }
+  }
+
   std::vector<BuiltLevel> built;
   for (const app::GraphLevel &level : graph.value()) {
-    auto b = buildLevel(args, level, *game, argPath(args.positional[1]));
+    auto b = buildLevel(args, level, probe, *game, argPath(args.positional[1]));
     if (!b.ok()) {
       return printError(Error(b.error().message()).within(level.level).message());
     }
@@ -248,6 +280,9 @@ int buildConversations(const Args &args)
       w.key("replacedData").integer(int64_t(c.replaced));
       w.endObject();
       writeStrings(w, "problems", c.problems);
+      if (!c.probed.empty()) {
+        writeStrings(w, "probed", c.probed);
+      }
       w.endObject();
     }
     w.endArray();

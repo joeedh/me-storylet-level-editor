@@ -4,7 +4,8 @@ For each `graphs` entry, runs `melevel build-conversations`, which writes each l
 checks each conversation against its graph, reads the level back, compares it with the
 host, and undoes and redoes every command. Every check must pass. An entry with
 `sameAsSpec` is a fit test: the graph holds what a version 1 spec does, and its level must
-be byte-equal to the one `melevel add-conversation` builds from that spec.
+be byte-equal to the one `melevel add-conversation` builds from that spec. An entry with
+`probe` is built with `--probe`, and the output must list every probed node's settings.
 
 Exits 1 on any failure.
 
@@ -51,7 +52,8 @@ def main():
         label = os.path.relpath(graph, repo)
         out = os.path.join(args.scratch, f"graph-{i}")
         shutil.rmtree(out, ignore_errors=True)
-        r = run(args, "build-conversations", graph, out)
+        probe = expand(case["probe"]) if "probe" in case else None
+        r = run(args, "build-conversations", graph, out, *(["--probe", probe] if probe else []))
         problems = []
         if "error" in r:
             problems.append(r["error"]["message"])
@@ -69,6 +71,15 @@ def main():
                     problems.append(f"{name}: redoing every command doesn't give the level")
             if not problems and not r["ok"]:
                 problems.append("not ok, with no problem named")
+            if probe:
+                with open(probe, encoding="utf-8") as f:
+                    want = json.load(f)["conversations"]
+                got = {c["name"]: c.get("probed", [])
+                       for l in r["levels"] for c in l["conversations"]}
+                for name, nodes in want.items():
+                    listed = {p.split(":")[0] for p in got.get(name, [])}
+                    if listed != {f"node {n}" for n, s in nodes.items() if s}:
+                        problems.append(f"{name}: the output doesn't list the probe's nodes")
         if not problems and "sameAsSpec" in case:
             spec = run(args, "add-conversation", expand(case["sameAsSpec"]), out + "-spec")
             if "error" in spec:
@@ -85,6 +96,7 @@ def main():
             convs = sum(len(l["conversations"]) for l in r["levels"])
             plural = lambda n, word: f"{n} {word}" + ("" if n == 1 else "s")
             fit = "; byte-equal to its spec's level" if "sameAsSpec" in case else ""
+            fit += "; probed" if probe else ""
             print(f"ok    {label}: {plural(convs, 'conversation')} in "
                   f"{plural(len(r['levels']), 'level')}, every check passed{fit}")
         if not args.keep:

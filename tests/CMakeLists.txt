@@ -5,6 +5,7 @@ melevel_test(test_ue3_property_writer SOURCES ue3/test_property_writer.cc DEPS u
 melevel_test(test_level_editor SOURCES level/test_editor.cc DEPS level)
 melevel_test(test_app_conversation_spec SOURCES app/test_conversation_spec.cc DEPS app)
 melevel_test(test_app_conversation_graph SOURCES app/test_conversation_graph.cc DEPS app)
+melevel_test(test_app_conversation_probe SOURCES app/test_conversation_probe.cc DEPS app)
 
 # The CLI. With a PASS_REGULAR_EXPRESSION CTest ignores the exit code, so the failing
 # exit of an unknown command is its own test.

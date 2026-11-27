@@ -206,7 +206,8 @@ ObjectIndex startLike(Level &level, const ConversationSpec &spec,
 } // namespace
 
 Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
-                                                   const Package &p, Schemas &schemas)
+                                                   const Package &p, Schemas &schemas,
+                                                   const ConversationProbe *probe)
 {
   Level level(p, schemas);
   std::vector<std::string> problems;
@@ -269,6 +270,8 @@ Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
     expect(intIn(e, "nExportID") == want.id, "entry " + std::to_string(i) + ": id");
     expect(intIn(e, "srText") == want.text, what + ": text");
     expect(intIn(e, "bSkippable") == (want.skippable ? 1 : 0), what + ": skippable");
+    expect(intIn(e, "bNonTextLine") == (probeOf(probe, want.id).nonTextLine ? 1 : 0),
+           what + ": non-text line");
     const Property *links = find(e.props, "ReplyListNew");
     bool same = links && links->value.items.size() == want.replies.size();
     for (size_t k = 0; same && k < want.replies.size(); k++) {
@@ -295,6 +298,7 @@ Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
     expect(intIn(r, "srText") == want.text, what + ": text");
     const Property *type = find(r.props, "ReplyType");
     expect(type && p.nameText(type->value.name) == want.type, what + ": type");
+    expect(intIn(r, "bNonTextLine") == 0, what + ": non-text line");
     const Property *next = find(r.props, "EntryList");
     std::vector<int32_t> got;
     for (const Value &v : next ? next->value.items : std::vector<Value>{}) {
@@ -374,7 +378,8 @@ Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
         interp ? level.variables(interp, "Data") : std::vector<ObjectIndex>{};
     ObjectIndex d = data.size() == 1 ? data[0] : 0;
     float length = -1;
-    int32_t line = INT32_MIN;
+    std::vector<int32_t> lines;
+    std::vector<ObjectIndex> subtitles;
     if (d > 0) {
       UE3_TRY_ASSIGN(const std::vector<Property> *dp, level.props(d));
       if (const Property *l = find(*dp, "InterpLength")) {
@@ -383,13 +388,36 @@ Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
       for (ObjectIndex group : level.children(d)) {
         for (ObjectIndex track : level.children(group)) {
           if (level.className(track) == "BioEvtSysTrackVOElements") {
-            line = level.intOf(track, "m_nStrRefID").value_or(INT32_MIN);
+            lines.push_back(level.intOf(track, "m_nStrRefID").value_or(INT32_MIN));
+          }
+          if (level.className(track) == "BioEvtSysTrackSubtitles") {
+            subtitles.push_back(track);
           }
         }
       }
     }
+    const NodeProbe &probed = probeOf(probe, n.id);
     expect(length == n.seconds, what + ": length");
-    expect(line == n.text, what + ": line");
+    expect(lines == (probed.voTrack ? std::vector<int32_t>{n.text} : std::vector<int32_t>{}),
+           what + ": line");
+    expect(subtitles.size() == (probed.subtitle ? 1u : 0u), what + ": subtitle tracks");
+    if (probed.subtitle && subtitles.size() == 1) {
+      UE3_TRY_ASSIGN(const std::vector<Property> *tp, level.props(subtitles[0]));
+      const Property *items = find(*tp, "m_aSubtitleData");
+      const Property *keys = find(*tp, "m_aTrackKeys");
+      bool ok = items && keys && items->value.items.size() == 1 &&
+                keys->value.items.size() == 1;
+      if (ok) {
+        const Value &item = items->value.items[0], &key = keys->value.items[0];
+        const Property *f = find(item.props, "fLength");
+        const Property *t = find(key.props, "fTime");
+        const Property *k = find(key.props, "KeyName");
+        ok = intIn(item, "nStrRefID") == *probed.subtitle && f && f->value.f == n.seconds &&
+             intIn(item, "bShowAtTop") == 0 && intIn(item, "bUseOnlyAsReplyWheelHint") == 0 &&
+             t && t->value.f == 0 && k && p.nameText(k->value.name) == "SubTitle";
+      }
+      expect(ok, what + ": the subtitle track's string, length or key");
+    }
     std::vector<ObjectIndex> completed = interp ? level.targets(interp, "Completed")
                                                 : std::vector<ObjectIndex>{};
     expect(std::any_of(completed.begin(), completed.end(),
@@ -397,6 +425,15 @@ Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
                          return level.className(o) == "BioSeqAct_EndCurrentConvNode";
                        }),
            what + ": Completed doesn't end the node");
+    std::vector<int32_t> completedBools;
+    for (ObjectIndex o : completed) {
+      if (std::optional<int32_t> b = level.setsBool(o)) {
+        completedBools.push_back(*b);
+      }
+    }
+    expect(completedBools == (probed.completedSets ? std::vector<int32_t>{*probed.completedSets}
+                                                   : std::vector<int32_t>{}),
+           what + ": sets the wrong bools on Completed");
     std::vector<int32_t> bools;
     for (ObjectIndex o : started) {
       if (std::optional<int32_t> b = level.setsBool(o)) {

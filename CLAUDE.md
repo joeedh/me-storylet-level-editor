@@ -53,9 +53,11 @@ It owns writing mods (the user's decisions, 2026-11-24 and 2026-11-25):
 
 Until each writer exists, `me-gamedata-export`'s builders do that job.
 
-- **Current plan:** `docs/plans/2026-11-26-conversation-graph-features.md`: checks on
-  nodes, several starts and silent nodes, for the study's conversation graph (the
-  user's decision, 2026-11-26).
+- **Current plan:** `docs/plans/2026-11-26-skippable-lines.md`: unvoiced lines the
+  player can skip that still end by themselves, found by an in-game probe (the user's
+  request, 2026-11-26).
+- **Done:** `docs/plans/2026-11-26-conversation-graph-features.md`: checks on nodes,
+  several starts, silent nodes and several conversations per level, all played in game.
 - **Done:** `docs/plans/2026-11-25-conversation-round-trip.md`, milestone 1: an LE3
   package read and write round trip ending in one unvoiced conversation, built by
   melevel and played in game. LE2 was to come next (the user's decision, 2026-11-25).
@@ -95,8 +97,9 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
     - `app/`: the conversation writer (`conversation_writer.h`), its spec
       (`conversation_spec.h`, the study's `conversation-spec.json`), the study's
       conversation graph (`conversation_graph.h`, `conversation-graph.json`, which adds
-      checks, several starts and silent nodes), its checks (`conversation_check.h`), and a
-      small JSON reader with a field reader (`json_fields.h`).
+      checks, several starts and silent nodes), its checks (`conversation_check.h`),
+      probes of node settings the graph lacks (`conversation_probe.h`), and a small JSON
+      reader with a field reader (`json_fields.h`).
     - `cli/`: `melevel`. Every command prints one JSON document; errors are
       `{"error": {"message": ...}}` with exit code 1. `--out <file>` writes the result
       to a file instead. `dump` uses the keys of `me-gamedata-export`'s dump. `offsets`
@@ -108,8 +111,9 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
       schemas and compares them. `compare` compares two packages by value.
       `add-conversation` builds a spec's conversation into a copy of its host and checks
       it; `--like` compares it with add-conversation's level. `build-conversations`
-      builds a conversation graph, each level once with all of its conversations.
-      Commands that write a package refuse a path inside a game install (`cli/load.h`).
+      builds a conversation graph, each level once with all of its conversations, and
+      `--probe` adds a probe's node settings. Commands that write a package refuse a
+      path inside a game install (`cli/load.h`).
 - `extern/coredcc/`: coredcc as a submodule, pinned to a commit. Its own submodule is
   litestl. Clone with `--recursive`, or run `git submodule update --init --recursive`.
 - `tests/`: one executable per test on litestl's harness (`test_init`, `test_assert`,

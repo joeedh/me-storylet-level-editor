@@ -1,0 +1,335 @@
+{
+ "version": 2,
+ "levels": [
+  {
+   "level": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc",
+   "conversations": [
+    {
+     "game": "le3",
+     "package": "taliskip_D",
+     "name": "taliskip_dlg",
+     "resRefId": 90014,
+     "host": {
+      "level": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc",
+      "template": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering_LOC_INT.pcc",
+      "conversation": "norhen_tali_relationship2_d_D.norhen_tali_relationship2_d_dlg",
+      "sequence": "Tali",
+      "after": 847,
+      "afterOutput": "False",
+      "beforeStart": false,
+      "startLike": "norhen_tali_relationship2_d_dlg",
+      "stage": "owner"
+     },
+     "conditional": 9004,
+     "played": 30057,
+     "diagnostics": null,
+     "speakers": [],
+     "starts": [
+      0
+     ],
+     "silent": 61250199,
+     "entries": [
+      {
+       "id": 9002001,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250100,
+       "seconds": 7,
+       "skippable": false,
+       "check": null,
+       "sets": 30024,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 0,
+         "paraphrase": 61250199,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        }
+       ]
+      },
+      {
+       "id": 9002002,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250102,
+       "seconds": 8,
+       "skippable": true,
+       "check": null,
+       "sets": 30027,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 1,
+         "paraphrase": 61250199,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        }
+       ]
+      },
+      {
+       "id": 9002003,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250104,
+       "seconds": 9,
+       "skippable": true,
+       "check": null,
+       "sets": 30030,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 2,
+         "paraphrase": 61250199,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        }
+       ]
+      },
+      {
+       "id": 9002004,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250107,
+       "seconds": 10,
+       "skippable": true,
+       "check": null,
+       "sets": 30033,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 3,
+         "paraphrase": 61250199,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        }
+       ]
+      },
+      {
+       "id": 9002005,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250109,
+       "seconds": 11,
+       "skippable": true,
+       "check": null,
+       "sets": 30036,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 4,
+         "paraphrase": 61250199,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        }
+       ]
+      },
+      {
+       "id": 9002006,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250111,
+       "seconds": 12,
+       "skippable": true,
+       "check": null,
+       "sets": 30039,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 5,
+         "paraphrase": 61250112,
+         "category": "REPLY_CATEGORY_AGREE"
+        },
+        {
+         "reply": 6,
+         "paraphrase": 61250114,
+         "category": "REPLY_CATEGORY_DISAGREE"
+        }
+       ]
+      },
+      {
+       "id": 9002007,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250116,
+       "seconds": 13,
+       "skippable": true,
+       "check": null,
+       "sets": 30043,
+       "transition": null,
+       "replies": []
+      }
+     ],
+     "replies": [
+      {
+       "id": 9002101,
+       "type": "REPLY_STANDARD",
+       "text": 61250101,
+       "seconds": 2.5,
+       "check": null,
+       "sets": 30026,
+       "transition": null,
+       "entries": [
+        1
+       ]
+      },
+      {
+       "id": 9002102,
+       "type": "REPLY_STANDARD",
+       "text": 61250103,
+       "seconds": 2.5,
+       "check": null,
+       "sets": 30029,
+       "transition": null,
+       "entries": [
+        2
+       ]
+      },
+      {
+       "id": 9002103,
+       "type": "REPLY_STANDARD",
+       "text": 61250106,
+       "seconds": 2.5,
+       "check": null,
+       "sets": 30032,
+       "transition": null,
+       "entries": [
+        3
+       ]
+      },
+      {
+       "id": 9002104,
+       "type": "REPLY_STANDARD",
+       "text": 61250108,
+       "seconds": 2.5,
+       "check": null,
+       "sets": 30035,
+       "transition": null,
+       "entries": [
+        4
+       ]
+      },
+      {
+       "id": 9002105,
+       "type": "REPLY_STANDARD",
+       "text": 61250110,
+       "seconds": 2.5,
+       "check": null,
+       "sets": 30038,
+       "transition": null,
+       "entries": [
+        5
+       ]
+      },
+      {
+       "id": 9002106,
+       "type": "REPLY_STANDARD",
+       "text": 61250113,
+       "seconds": 2.5,
+       "check": null,
+       "sets": 30041,
+       "transition": null,
+       "entries": [
+        6
+       ]
+      },
+      {
+       "id": 9002107,
+       "type": "REPLY_STANDARD",
+       "text": 61250115,
+       "seconds": 2.5,
+       "check": null,
+       "sets": 30042,
+       "transition": null,
+       "entries": [
+        6
+       ]
+      }
+     ],
+     "strings": [
+      {
+       "id": 61250100,
+       "text": "Probe 1: unskippable, as our lines are now. It should end after 7 seconds.",
+       "female": null
+      },
+      {
+       "id": 61250101,
+       "text": "After probe 1.",
+       "female": null
+      },
+      {
+       "id": 61250102,
+       "text": "Probe 2: skippable, non-text line. 8 seconds.",
+       "female": null
+      },
+      {
+       "id": 61250103,
+       "text": "After probe 2.",
+       "female": null
+      },
+      {
+       "id": 61250104,
+       "text": "Probe 3: skippable, non-text line with a subtitle track. 9 seconds.",
+       "female": null
+      },
+      {
+       "id": 61250105,
+       "text": "Probe 3: the subtitle track's own string.",
+       "female": null
+      },
+      {
+       "id": 61250106,
+       "text": "After probe 3.",
+       "female": null
+      },
+      {
+       "id": 61250107,
+       "text": "Probe 4: skippable, with no VO track. 10 seconds.",
+       "female": null
+      },
+      {
+       "id": 61250108,
+       "text": "After probe 4.",
+       "female": null
+      },
+      {
+       "id": 61250109,
+       "text": "Probe 5: skippable only. It should wait until skipped. 11 seconds.",
+       "female": null
+      },
+      {
+       "id": 61250110,
+       "text": "After probe 5.",
+       "female": null
+      },
+      {
+       "id": 61250111,
+       "text": "Probe 6: skippable, non-text line, with a wheel. 12 seconds.",
+       "female": null
+      },
+      {
+       "id": 61250112,
+       "text": "First choice",
+       "female": null
+      },
+      {
+       "id": 61250113,
+       "text": "Probe 6: the first choice.",
+       "female": null
+      },
+      {
+       "id": 61250114,
+       "text": "Second choice",
+       "female": null
+      },
+      {
+       "id": 61250115,
+       "text": "Probe 6: the second choice.",
+       "female": null
+      },
+      {
+       "id": 61250116,
+       "text": "Probe 7: skippable, non-text line, the last line. 13 seconds.",
+       "female": null
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

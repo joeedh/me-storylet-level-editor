@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/conversation_probe.h"
 #include "app/conversation_spec.h"
 
 #include "ue3/compare.h"
@@ -19,12 +20,12 @@ namespace melevel::app {
 /**
  * What in `level` doesn't match `spec`: each node's struct, links, line, length and bool,
  * and the start branch (the check, its splice, the played bool, the start, and before a
- * host start, the rejoin). Empty if everything matches. An error only if the level can't
- * be read.
+ * host start, the rejoin). With `probe`, each node is checked against its probe settings
+ * too. Empty if everything matches. An error only if the level can't be read.
  */
-ue3::Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
-                                                        const ue3::Package &level,
-                                                        ue3::Schemas &schemas);
+ue3::Result<std::vector<std::string>> checkConversation(
+    const ConversationSpec &spec, const ue3::Package &level, ue3::Schemas &schemas,
+    const ConversationProbe *probe = nullptr);
 
 /**
  * What in a comparison of `host` with the written level shouldn't be there: a removed

@@ -18,7 +18,8 @@
     {"graph": "{repo}/tests/graphs/legion-ceasefire.json", "sameAsSpec": "{build}/baselines/legion-ceasefire/conversation-spec.json", "why": "Fit test: Legion's case as a version 2 graph."},
     {"graph": "{repo}/tests/graphs/tali-features.json", "why": "Two starts, bool checks true and false, a conditional check, a checked reply, Shepard's line with if:, and silent entries and auto-continue replies (the in-game test's graph)."},
     {"graph": "{repo}/tests/graphs/tali-two.json", "why": "Two conversations on one level, the second spliced after the same check."},
-    {"graph": "{repo}/tests/graphs/legion-two.json", "why": "Two conversations on one level, both before the same host start."}
+    {"graph": "{repo}/tests/graphs/legion-two.json", "why": "Two conversations on one level, both before the same host start."},
+    {"graph": "{repo}/tests/graphs/tali-skip.json", "probe": "{repo}/tests/graphs/tali-skip-probe.json", "why": "The skippable-lines probe (docs/plans/2026-11-26-skippable-lines.md): bNonTextLine, a subtitle track, no VO track and bools on Completed, from a probe file."}
   ],
   "conversations": [
     {"spec": "{build}/baselines/talitalks/conversation-spec.json", "like": "{build}/baselines/talitalks/run1/BioD_Nor_405Engineering.pcc", "expected": [{"export": "talitalks_D.Node_Data_Sequence (Sequence)", "what": "properties: ObjName: only in the first"}], "why": "Tali's case. The spec is the one the baseline was built from (study build/mod/talitalks). LEC sets the editor-only ObjName, which the cooked schema lacks."},

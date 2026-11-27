@@ -101,8 +101,9 @@ Result<Template> readTemplate(const ConversationSpec &spec, const Package &tpl,
 class Writer {
 public:
   Writer(const ConversationSpec &spec, const Package &host, const Package &tpl,
-         Schemas &schemas)
-      : spec_(spec), tpl_(tpl), schemas_(schemas), package_(host), k_(package_, schemas)
+         Schemas &schemas, const ConversationProbe *probe)
+      : spec_(spec), probe_(probe), tpl_(tpl), schemas_(schemas), package_(host),
+        k_(package_, schemas)
   {
   }
 
@@ -184,12 +185,12 @@ private:
     // A silent node never fires, so it has no Kismet, as vanilla's have none.
     for (const EntrySpec &e : spec_.entries) {
       if (!e.silent) {
-        UE3_TRY(addNode(nodeSeq, e.id, e.text, e.seconds, e.sets));
+        UE3_TRY(addNode(nodeSeq, e.id, e.text, e.seconds, e.sets, probeOf(probe_, e.id)));
       }
     }
     for (const ReplySpec &r : spec_.replies) {
       if (!r.silent) {
-        UE3_TRY(addNode(nodeSeq, r.id, r.text, r.seconds, r.sets));
+        UE3_TRY(addNode(nodeSeq, r.id, r.text, r.seconds, r.sets, probeOf(probe_, r.id)));
       }
     }
     return Status();
@@ -246,7 +247,7 @@ private:
     set(p, "sText", strValue(""));
     plot(p, e.check, e.transition);
     set(p, "nExportID", intValue(e.id));
-    set(p, "bNonTextLine", boolValue(false));
+    set(p, "bNonTextLine", boolValue(probeOf(probe_, e.id).nonTextLine));
     set(p, "bSkippable", boolValue(e.skippable));
     return s;
   }
@@ -269,9 +270,12 @@ private:
     return s;
   }
 
-  /** A node's ConvNode, Interp, EndCurrentConvNode and InterpData, and its bool. */
+  /**
+   * A node's ConvNode, Interp, EndCurrentConvNode and InterpData, and its bool. A probe
+   * can leave out the VO track, add a subtitle track, and set a bool on Completed.
+   */
   Status addNode(ObjectIndex seq, int32_t nodeId, int32_t strRef, float seconds,
-                 std::optional<int32_t> sets)
+                 std::optional<int32_t> sets, const NodeProbe &probe)
   {
     UE3_TRY_ASSIGN(ObjectIndex convNode,
                    k_.createSequenceObject(seq, "SFXGame.BioSeqEvt_ConvNode"));
@@ -304,12 +308,29 @@ private:
     UE3_TRY_ASSIGN(ObjectIndex data, k_.createSequenceObject(seq, "Engine.InterpData"));
     UE3_TRY(k_.set(data, "InterpLength", floatValue(seconds)));
     UE3_TRY_ASSIGN(ObjectIndex group, k_.addInterpGroup(data, "Conversation"));
-    UE3_TRY_ASSIGN(ObjectIndex vo, k_.addTrack(group, "SFXGame.BioEvtSysTrackVOElements"));
-    UE3_TRY(k_.set(vo, "m_nStrRefID", intValue(strRef)));
-    UE3_TRY(k_.set(vo, "m_aTrackKeys",
-                   arrayValue({structValue("BioTrackKey",
-                                           {prop("KeyName", nameValue(name("None"))),
-                                            prop("fTime", floatValue(0))})})));
+    if (probe.voTrack) {
+      UE3_TRY_ASSIGN(ObjectIndex vo, k_.addTrack(group, "SFXGame.BioEvtSysTrackVOElements"));
+      UE3_TRY(k_.set(vo, "m_nStrRefID", intValue(strRef)));
+      UE3_TRY(k_.set(vo, "m_aTrackKeys",
+                     arrayValue({structValue("BioTrackKey",
+                                             {prop("KeyName", nameValue(name("None"))),
+                                              prop("fTime", floatValue(0))})})));
+    }
+    if (probe.subtitle) {
+      // As vanilla's conversation subtitle tracks: one item and one key per subtitle.
+      UE3_TRY_ASSIGN(ObjectIndex sub, k_.addTrack(group, "SFXGame.BioEvtSysTrackSubtitles"));
+      UE3_TRY(k_.set(sub, "m_aSubtitleData",
+                     arrayValue({structValue("BioSubtitleTrackData",
+                                             {prop("nStrRefID", intValue(*probe.subtitle)),
+                                              prop("fLength", floatValue(seconds)),
+                                              prop("bShowAtTop", boolValue(false)),
+                                              prop("bUseOnlyAsReplyWheelHint",
+                                                   boolValue(false))})})));
+      UE3_TRY(k_.set(sub, "m_aTrackKeys",
+                     arrayValue({structValue("BioTrackKey",
+                                             {prop("KeyName", nameValue(name("SubTitle"))),
+                                              prop("fTime", floatValue(0))})})));
+    }
 
     UE3_TRY(k_.addOutputLink(convNode, "Started", interp, 0));
     UE3_TRY(k_.addOutputLink(interp, "Completed", end, 0));
@@ -318,6 +339,10 @@ private:
     if (sets) {
       UE3_TRY_ASSIGN(ObjectIndex set, setBool(seq, *sets));
       UE3_TRY(k_.addOutputLink(convNode, "Started", set, 0));
+    }
+    if (probe.completedSets) {
+      UE3_TRY_ASSIGN(ObjectIndex set, setBool(seq, *probe.completedSets));
+      UE3_TRY(k_.addOutputLink(interp, "Completed", set, 0));
     }
     return Status();
   }
@@ -507,6 +532,7 @@ private:
   }
 
   const ConversationSpec &spec_;
+  const ConversationProbe *probe_;
   const Package &tpl_;
   Schemas &schemas_;
   PackageBuilder package_;
@@ -517,9 +543,10 @@ private:
 } // namespace
 
 Result<ConversationEdits> writeConversation(const ConversationSpec &spec, const Package &host,
-                                            const Package &templatePackage, Schemas &schemas)
+                                            const Package &templatePackage, Schemas &schemas,
+                                            const ConversationProbe *probe)
 {
-  return Writer(spec, host, templatePackage, schemas).run();
+  return Writer(spec, host, templatePackage, schemas, probe).run();
 }
 
 } // namespace melevel::app
