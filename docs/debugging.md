@@ -23,6 +23,10 @@ took real effort to find, or when you learn a diagnostic technique worth reusing
   of them means its tests mean nothing.
 - **How to spot it next time:** the build step prints `error` or `FAILED`; a test run
   that is suspiciously quick or unchanged after a code change.
+- **The same trap in tamper tests** (2026-11-26, twice): a deliberate break that leaves a
+  parameter or function unused fails to compile under `/W4 /WX`, so the run tests the
+  unbroken binary and the check seems to miss the break. Grep the build output for
+  ` error` before reading a tamper run, and write breaks that still use every name.
 
 ### The dev shell from Git Bash builds nothing, silently
 
@@ -45,3 +49,32 @@ took real effort to find, or when you learn a diagnostic technique worth reusing
   that got in. To read melevel's JSON, use `--out <file>`, or run the pipe from Git Bash
   or inside the Python script (as `tools/` does with `subprocess`).
 - **How to spot it next time:** `head -c 3 <file> | xxd`.
+
+### PlotHarness won't set a mod's bools in a freshly loaded save
+
+- **Symptom:** `plot set bool 30042 1` replied "past the end of the table (size 25120);
+  not set", so a play test's checked lines couldn't be switched on.
+- **Cause:** LE3 stores plot bools as a bit array sized to what the save holds. A save
+  where no mod bool has been set yet has 25,120 bits. The game's own setter grows the
+  array, in 32-bit words, when Kismet sets a bool past the end, but PlotHarness refuses
+  to, since it doesn't know that the game's setter is safe to call there.
+- **Fix:** play the conversation once, so its node bools grow the table (to 30,048 after
+  bool 30037 was set), then save and use that save. Before each run, clear the played
+  bool and the test bools with `plot set`, both to replay the start and because
+  PlotHarness logs changes, not writes.
+- **How to spot it next time:** `plot info` gives the table's size ("read as a bit array
+  of ids 0..N"); a `plot set` past it fails with the message above.
+
+### A wheel with one passing reply doesn't show
+
+- **Symptom:** in the graph play test, a wheel never appeared; Shepard's reply played on
+  its own after the line before it.
+- **Cause:** a game rule, not a bug: when only one of an entry's replies passes its
+  check, the game plays it without showing the wheel. It holds on silent and spoken
+  entries alike (runs A and C); with two passing replies the same silent entry showed
+  the wheel (run A2). Vanilla has 129 silent entries carrying wheels of two or more
+  (study session's count).
+- **Fix:** none needed. The study means to record it as a rule for authors: a choice
+  whose `requires` hides every other reply just plays.
+- **How to spot it next time:** in PlotHarness's log, the reply's bool comes exactly the
+  previous line's length after it, with no extra seconds for a choice.

@@ -1,8 +1,8 @@
 # Conversation graphs: checks, several starts, silent nodes
 
 **Status:** planned 2026-11-26, pressure-tested and revised the same day (see "Review").
-Steps 1 to 5 are done the same day: `melevel build-conversations` builds the graphs, and
-every check passes. Step 6, in game, is next.
+Done 2026-11-26: `melevel build-conversations` builds the graphs, every check passes, and
+the feature graph plays correctly in game (step 6).
 
 ## Goal
 
@@ -201,6 +201,32 @@ dir>]`:
       Shepard line, and a silent entry carrying the wheel.
     - PlotHarness logs which node bools fire; the plan records them.
 
+### Played, 2026-11-26 (step 6)
+
+- **Mod:** library mod `talifeatures`, the step 9 Tali mod with only its level replaced,
+  by `tests/graphs/tali-features.json`'s (`0dc6e509`). The user played it on Tali's save;
+  PlotHarness logged each run, split by `plot mark`.
+- **Setting bools needed a save of its own.** In `Save_0038` the bool table ends at
+  25,120, below every test bool, and PlotHarness refuses to grow it (`docs/debugging.md`).
+  After one play the game had grown it to 30,048; the user saved there, and each run
+  loaded that save and cleared the played and test bools first.
+- **Runs,** each matching the graph in the user's view and in the log, every line on
+  screen for its `seconds`:
+    - **A,** no bools: the checked start skipped; the silent start and Shepard's line;
+      one passing reply, played without a wheel; "With a window", a check for false
+      passing.
+    - **A2,** 30042: the same silent entry's wheel, with both choices. Then the
+      conditional entry skipped for its sibling, Shepard's checked line skipped, and two
+      pass-throughs and a silent entry with no pause.
+    - **B,** 30040, 30041 and 30042: both starts passing, and the first played; a spoken
+      wheel with both choices; a check for false failing, so its sibling played.
+    - **D,** 30040, 30042 and 30043: Shepard's checked line playing.
+    - **C,** 30040: a spoken wheel with one passing reply.
+- **Found: a wheel with one passing reply doesn't show,** on silent and spoken entries
+  alike (runs A and C, against A2). A game rule, not a writer problem; recorded in
+  `docs/debugging.md`. The study means to record it for authors.
+- **Not tested in game:** two conversations on one level.
+
 ### Done, 2026-11-26
 
 - **The reader** (`app/conversation_graph.h`) reads the study's shapes plus `silent` and
@@ -263,8 +289,8 @@ dir>]`:
 - **One `silent` id per conversation:** vanilla never repeats a silent node's text id
   within a conversation. Whether sharing one matters is unknown; the in-game test has
   several silent nodes sharing it.
-- **Which start the game picks:** first-passing-plays fits vanilla's lists but isn't
-  proven; the two-start test checks it.
+- **Which start the game picks:** settled in game: with both starts passing, the first
+  played (run B).
 
 ## Review
 
