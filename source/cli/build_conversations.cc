@@ -1,0 +1,272 @@
+// melevel build-conversations: builds a conversation-graph.json (app/conversation_graph.h).
+// Each level is loaded once, every conversation in it is written as undoable commands, and
+// the level is written once, uncompressed, to the output folder. Where two conversations'
+// starts splice in at the same place, the earlier in the file is tried first (see `order`).
+// Then the checks: each conversation against its graph, on the level as it stood after
+// it; the level read back against the one in memory; the host's changes, which must each
+// be one some conversation makes; and every command undone and redone.
+
+#include "cli/commands.h"
+#include "cli/load.h"
+#include "cli/report.h"
+
+#include "app/conversation_check.h"
+#include "app/conversation_graph.h"
+#include "app/conversation_writer.h"
+#include "level/editor.h"
+#include "ue3/compare.h"
+#include "ue3/file.h"
+#include "ue3/offsets.h"
+#include "ue3/package.h"
+#include "ue3/schema.h"
+#include "ue3/sha256.h"
+
+#include "coredcc/base/json_writer.h"
+#include "coredcc/base/runtime.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <map>
+
+namespace melevel::cli {
+
+namespace {
+
+using coredcc::JsonWriter;
+using namespace ue3;
+
+struct BuiltConversation {
+  std::string name;
+  size_t names = 0, imports = 0, exports = 0, replaced = 0;
+  std::vector<std::string> problems;
+};
+
+/** One level built, checked and written; `ok` if every check passed. */
+struct BuiltLevel {
+  std::string level, path, sha256;
+  size_t size = 0;
+  std::vector<BuiltConversation> conversations;
+  std::vector<std::string> host, readBack, priority;
+  int commands = 0;
+  bool undoes = false, redoes = false;
+  bool ok() const
+  {
+    bool convs = std::all_of(conversations.begin(), conversations.end(),
+                             [](const BuiltConversation &c) { return c.problems.empty(); });
+    return convs && host.empty() && readBack.empty() && priority.empty() && undoes && redoes;
+  }
+};
+
+/** The problems every one of `lists` reports: a change is allowed if any allows it. */
+std::vector<std::string> common(const std::vector<std::vector<std::string>> &lists)
+{
+  std::vector<std::string> out = lists.empty() ? std::vector<std::string>{} : lists[0];
+  for (size_t i = 1; i < lists.size(); i++) {
+    std::erase_if(out, [&](const std::string &p) {
+      return std::find(lists[i].begin(), lists[i].end(), p) == lists[i].end();
+    });
+  }
+  return out;
+}
+
+/**
+ * The order to write a level's conversations in, so that the earlier in the file is tried
+ * first where two splice in at the same place. A `beforeStart` splice goes behind the ones
+ * already there, so those keep the file's order; an `after` splice goes in front, so those
+ * are written in reverse, after the others.
+ */
+std::vector<size_t> order(const std::vector<app::ConversationSpec> &conversations)
+{
+  std::vector<size_t> out;
+  for (size_t i = 0; i < conversations.size(); i++) {
+    if (conversations[i].beforeStart) {
+      out.push_back(i);
+    }
+  }
+  for (size_t i = conversations.size(); i-- > 0;) {
+    if (!conversations[i].beforeStart) {
+      out.push_back(i);
+    }
+  }
+  return out;
+}
+
+Result<BuiltLevel> buildLevel(const Args &args, const app::GraphLevel &graph,
+                              const std::filesystem::path &game,
+                              const std::filesystem::path &outFolder)
+{
+  std::filesystem::path bioGame = game / "BioGame";
+  UE3_TRY_ASSIGN(LoadedPackage host,
+                 loadPackage(args, pathText(bioGame / argPath(graph.level))));
+  std::filesystem::path outPath = outFolder / host.path.filename();
+  if (std::optional<std::string> why = refuseOutput(outPath, host.path)) {
+    return Error(*why);
+  }
+  Schemas schemas(game, host.oodle ? &*host.oodle : nullptr);
+  std::map<std::string, LoadedPackage> templates;
+
+  BuiltLevel out;
+  out.level = graph.level;
+  Package work = host.package;
+  coredcc::Runtime rt;
+  level::PackageEditor editor(rt, work);
+  out.conversations.resize(graph.conversations.size());
+  for (size_t index : order(graph.conversations)) {
+    const app::ConversationSpec &spec = graph.conversations[index];
+    BuiltConversation c;
+    c.name = spec.package + "." + spec.name;
+    auto t = templates.find(spec.templatePackage);
+    if (t == templates.end()) {
+      UE3_TRY_ASSIGN(LoadedPackage tpl,
+                     loadPackage(args, pathText(bioGame / argPath(spec.templatePackage))));
+      t = templates.emplace(spec.templatePackage, std::move(tpl)).first;
+    }
+    auto written = app::writeConversation(spec, work, t->second.package, schemas);
+    if (!written.ok()) {
+      return Error(written.error().message()).within("building " + c.name);
+    }
+    PackageEdits &edits = written.value().edits;
+    c.names = edits.names.size();
+    c.imports = edits.imports.size();
+    c.exports = edits.exports.size();
+    c.replaced = edits.replaced.size();
+    if (coredcc::Status st = editor.apply(std::move(edits)); !st.ok()) {
+      return Error(st.message()).within("applying " + c.name);
+    }
+    // Checked now, before a later conversation splices in front of its start.
+    UE3_TRY_ASSIGN(c.problems, app::checkConversation(spec, work, schemas));
+    out.conversations[index] = std::move(c);
+  }
+
+  auto write = [&](const Package &p) -> Result<std::vector<uint8_t>> {
+    UE3_TRY_ASSIGN(StoredOffsets o, findStoredOffsets(p, schemas));
+    return p.writeUncompressed(&o);
+  };
+  UE3_TRY_ASSIGN(std::vector<uint8_t> bytes, write(work));
+  std::error_code ec;
+  std::filesystem::create_directories(outPath.parent_path(), ec);
+  UE3_TRY(writeFile(outPath, bytes));
+  out.path = pathText(outPath);
+  out.size = bytes.size();
+  out.sha256 = hexBytes(sha256(bytes));
+
+  // Read back, the level must be the one in memory; against the host, every change one
+  // some conversation makes.
+  UE3_TRY_ASSIGN(Package back, Package::read(bytes, nullptr));
+  UE3_TRY_ASSIGN(PackageComparison same, comparePackages(work, back, schemas));
+  for (const ExportDifference &d : same.differ) {
+    out.readBack.push_back("differs once read back: " + d.key);
+  }
+  for (const auto *list : {&same.onlyInA, &same.onlyInB, &same.importsOnlyInA,
+                           &same.importsOnlyInB}) {
+    for (const std::string &key : *list) {
+      out.readBack.push_back("not read back the same: " + key);
+    }
+  }
+  UE3_TRY_ASSIGN(PackageComparison vsHost, comparePackages(host.package, back, schemas));
+  std::vector<std::vector<std::string>> perSpec;
+  for (const app::ConversationSpec &spec : graph.conversations) {
+    UE3_TRY_ASSIGN(std::vector<std::string> p,
+                   app::checkHostChanges(spec, host.package, vsHost, schemas));
+    perSpec.push_back(std::move(p));
+  }
+  out.host = common(perSpec);
+  UE3_TRY_ASSIGN(out.priority, app::checkSplicePriority(graph.conversations, back, schemas));
+
+  // Undoing every command gives back the host as melevel writes it; redoing, the level.
+  out.commands = editor.steps();
+  UE3_TRY_ASSIGN(std::vector<uint8_t> hostBytes, write(host.package));
+  int undone = 0, redone = 0;
+  while (editor.canUndo() && editor.undo().ok()) {
+    undone++;
+  }
+  auto afterUndo = write(work);
+  while (editor.canRedo() && editor.redo().ok()) {
+    redone++;
+  }
+  auto afterRedo = write(work);
+  out.undoes = undone == out.commands && afterUndo.ok() && afterUndo.value() == hostBytes;
+  out.redoes = redone == out.commands && afterRedo.ok() && afterRedo.value() == bytes;
+  return out;
+}
+
+} // namespace
+
+int buildConversations(const Args &args)
+{
+  if (args.positional.size() != 2) {
+    return printError("usage: melevel build-conversations <conversation-graph.json> <output "
+                      "folder> [--game <LE3 game dir>] [--out <file>]");
+  }
+  std::optional<std::filesystem::path> game = gameDir(args);
+  if (!game) {
+    return printError("build-conversations needs the game folder (--game, or "
+                      "MELEVEL_LE3_DIR)");
+  }
+  auto text = readFile(argPath(args.positional[0]));
+  if (!text.ok()) {
+    return printError(text.error().message());
+  }
+  const std::vector<uint8_t> &t = text.value();
+  auto graph = app::readConversationGraph(
+      std::string_view(reinterpret_cast<const char *>(t.data()), t.size()));
+  if (!graph.ok()) {
+    return printError(Error(graph.error().message()).within(args.positional[0]).message());
+  }
+
+  std::vector<BuiltLevel> built;
+  for (const app::GraphLevel &level : graph.value()) {
+    auto b = buildLevel(args, level, *game, argPath(args.positional[1]));
+    if (!b.ok()) {
+      return printError(Error(b.error().message()).within(level.level).message());
+    }
+    built.push_back(std::move(b).value());
+  }
+
+  JsonWriter w;
+  w.beginObject();
+  w.key("tool").string(toolVersion());
+  w.key("levels").beginArray();
+  bool ok = true;
+  for (const BuiltLevel &b : built) {
+    ok = ok && b.ok();
+    w.beginObject();
+    w.key("level").string(b.level);
+    w.key("output").beginObject();
+    w.key("path").string(b.path);
+    w.key("size").integer(int64_t(b.size));
+    w.key("sha256").string(b.sha256);
+    w.endObject();
+    w.key("conversations").beginArray();
+    for (const BuiltConversation &c : b.conversations) {
+      w.beginObject();
+      w.key("name").string(c.name);
+      w.key("edits").beginObject();
+      w.key("names").integer(int64_t(c.names));
+      w.key("imports").integer(int64_t(c.imports));
+      w.key("exports").integer(int64_t(c.exports));
+      w.key("replacedData").integer(int64_t(c.replaced));
+      w.endObject();
+      writeStrings(w, "problems", c.problems);
+      w.endObject();
+    }
+    w.endArray();
+    w.key("checks").beginObject();
+    writeStrings(w, "readBack", b.readBack);
+    writeStrings(w, "host", b.host);
+    writeStrings(w, "priority", b.priority);
+    w.key("commands").integer(b.commands);
+    w.key("undoGivesHost").boolean(b.undoes);
+    w.key("redoGivesLevel").boolean(b.redoes);
+    w.endObject();
+    w.key("ok").boolean(b.ok());
+    w.endObject();
+  }
+  w.endArray();
+  w.key("ok").boolean(ok);
+  w.endObject();
+  int code = printResult(args, w.take());
+  return ok ? code : 1;
+}
+
+} // namespace melevel::cli

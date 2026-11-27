@@ -1,0 +1,238 @@
+{
+  "version": 2,
+  "levels": [
+    {
+      "level": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc",
+      "conversations": [
+        {
+          "game": "le3",
+          "package": "talitalks_D",
+          "name": "talitalks_dlg",
+          "resRefId": 90011,
+          "host": {
+            "level": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc",
+            "template": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering_LOC_INT.pcc",
+            "conversation": "norhen_tali_relationship2_d_D.norhen_tali_relationship2_d_dlg",
+            "sequence": "Tali",
+            "after": 847,
+            "afterOutput": "False",
+            "beforeStart": false,
+            "startLike": "norhen_tali_relationship2_d_dlg",
+            "stage": "owner"
+          },
+          "conditional": 9001,
+          "played": 30003,
+          "diagnostics": {
+            "out": 30004,
+            "failed": 30005,
+            "preloadDone": 30006
+          },
+          "speakers": [],
+          "starts": [
+            0
+          ],
+          "entries": [
+            {
+              "id": 9001101,
+              "speaker": -1,
+              "listener": -2,
+              "text": 61250010,
+              "seconds": 8.5,
+              "skippable": false,
+              "check": null,
+              "sets": 30007,
+              "transition": null,
+              "replies": [
+                {
+                  "reply": 0,
+                  "paraphrase": 61250019,
+                  "category": "REPLY_CATEGORY_DEFAULT"
+                }
+              ]
+            },
+            {
+              "id": 9001102,
+              "speaker": -1,
+              "listener": -2,
+              "text": 61250012,
+              "seconds": 9.1,
+              "skippable": false,
+              "check": null,
+              "sets": 30008,
+              "transition": null,
+              "replies": [
+                {
+                  "reply": 1,
+                  "paraphrase": 61250013,
+                  "category": "REPLY_CATEGORY_AGREE"
+                },
+                {
+                  "reply": 2,
+                  "paraphrase": 61250016,
+                  "category": "REPLY_CATEGORY_DISAGREE"
+                }
+              ]
+            },
+            {
+              "id": 9001103,
+              "speaker": -1,
+              "listener": -2,
+              "text": 61250015,
+              "seconds": 6.6,
+              "skippable": false,
+              "check": null,
+              "sets": 30009,
+              "transition": null,
+              "replies": []
+            },
+            {
+              "id": 9001104,
+              "speaker": -1,
+              "listener": -2,
+              "text": 61250018,
+              "seconds": 7.9,
+              "skippable": false,
+              "check": null,
+              "sets": 30010,
+              "transition": null,
+              "replies": []
+            }
+          ],
+          "replies": [
+            {
+              "id": 9001201,
+              "type": "REPLY_STANDARD",
+              "text": 61250011,
+              "seconds": 2.5,
+              "check": null,
+              "sets": 30011,
+              "transition": null,
+              "entries": [
+                1
+              ]
+            },
+            {
+              "id": 9001202,
+              "type": "REPLY_STANDARD",
+              "text": 61250014,
+              "seconds": 5.2,
+              "check": null,
+              "sets": 30001,
+              "transition": null,
+              "entries": [
+                2
+              ]
+            },
+            {
+              "id": 9001203,
+              "type": "REPLY_STANDARD",
+              "text": 61250017,
+              "seconds": 6.1,
+              "check": null,
+              "sets": 30002,
+              "transition": null,
+              "entries": [
+                3
+              ]
+            }
+          ],
+          "silent": 61250019,
+          "strings": [
+            {
+              "id": 61250010,
+              "text": "Shepard. I came down to check the drive core, and I've been standing here for ten minutes thinking about Rannoch.",
+              "female": null
+            },
+            {
+              "id": 61250011,
+              "text": "Good thoughts, I hope.",
+              "female": null
+            },
+            {
+              "id": 61250012,
+              "text": "The landing teams found a valley near the old capital. Grass, Shepard. And one day nobody will need a suit to stand in it.",
+              "female": null
+            },
+            {
+              "id": 61250013,
+              "text": "Build a house there.",
+              "female": null
+            },
+            {
+              "id": 61250014,
+              "text": "Save yourself a spot in that valley, Tali. Build a house there.",
+              "female": null
+            },
+            {
+              "id": 61250015,
+              "text": "With a window. I'd like that. And once this war is over, I'm holding you to a visit.",
+              "female": null
+            },
+            {
+              "id": 61250016,
+              "text": "The war isn't over.",
+              "female": null
+            },
+            {
+              "id": 61250017,
+              "text": "Hold on to that. But don't get comfortable. The Reapers are still out there.",
+              "female": null
+            },
+            {
+              "id": 61250018,
+              "text": "I know. But for the first time, we have something to go back to. That makes me fight harder, not softer.",
+              "female": null
+            }
+          ]
+        },
+        {
+          "game": "le3",
+          "package": "talisecond_D",
+          "name": "talisecond_dlg",
+          "resRefId": 90016,
+          "host": {
+            "level": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc",
+            "template": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering_LOC_INT.pcc",
+            "conversation": "norhen_tali_relationship2_d_D.norhen_tali_relationship2_d_dlg",
+            "sequence": "Tali",
+            "after": 847,
+            "afterOutput": "False",
+            "beforeStart": false,
+            "startLike": "norhen_tali_relationship2_d_dlg",
+            "stage": "owner"
+          },
+          "conditional": 9005,
+          "played": 30046,
+          "diagnostics": null,
+          "speakers": [],
+          "starts": [
+            0
+          ],
+          "entries": [
+            {
+              "id": 9001103,
+              "speaker": -1,
+              "listener": -2,
+              "text": 61250015,
+              "seconds": 6.6,
+              "skippable": false,
+              "check": null,
+              "sets": null,
+              "transition": null,
+              "replies": []
+            }
+          ],
+          "replies": [],
+          "silent": null,
+          "strings": [
+            {
+              "id": 61250015,
+              "text": "With a window. I'd like that. And once this war is over, I'm holding you to a visit.",
+              "female": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

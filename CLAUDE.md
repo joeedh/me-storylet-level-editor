@@ -93,8 +93,10 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
       Legendary Explorer does (its numbering, class imports, flags and defaults), so a
       level built here pairs export by export with one LEC built.
     - `app/`: the conversation writer (`conversation_writer.h`), its spec
-      (`conversation_spec.h`, the study's `conversation-spec.json`), its checks
-      (`conversation_check.h`), and a small JSON reader.
+      (`conversation_spec.h`, the study's `conversation-spec.json`), the study's
+      conversation graph (`conversation_graph.h`, `conversation-graph.json`, which adds
+      checks, several starts and silent nodes), its checks (`conversation_check.h`), and a
+      small JSON reader with a field reader (`json_fields.h`).
     - `cli/`: `melevel`. Every command prints one JSON document; errors are
       `{"error": {"message": ...}}` with exit code 1. `--out <file>` writes the result
       to a file instead. `dump` uses the keys of `me-gamedata-export`'s dump. `offsets`
@@ -105,8 +107,9 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
       checking each result. `reserialise` writes every export's properties back from the
       schemas and compares them. `compare` compares two packages by value.
       `add-conversation` builds a spec's conversation into a copy of its host and checks
-      it; `--like` compares it with add-conversation's level. Commands that write a
-      package refuse a path inside a game install (`cli/load.h`).
+      it; `--like` compares it with add-conversation's level. `build-conversations`
+      builds a conversation graph, each level once with all of its conversations.
+      Commands that write a package refuse a path inside a game install (`cli/load.h`).
 - `extern/coredcc/`: coredcc as a submodule, pinned to a commit. Its own submodule is
   litestl. Clone with `--recursive`, or run `git submodule update --init --recursive`.
 - `tests/`: one executable per test on litestl's harness (`test_init`, `test_assert`,
@@ -117,14 +120,14 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
 - Our targets build with `/W4 /WX`.
 - **Tests that read game files** (`le3_reader_matches_lec`, `le3_offsets_match_lec`,
   `le3_resave_round_trip`, `le3_properties_reserialise`, `le3_edits_replay`,
-  `le3_conversation_matches_builder`) are registered only when
+  `le3_conversation_matches_builder`, `le3_graphs_check`) are registered only when
   `MELEVEL_LE3_DIR` (a CMake cache variable, or the environment at configure time) names
   the LE3 game folder and `build/dumps/` holds the exporter's dumps of the packages in
   `tests/le3_packages.json`. `tools/compare_dumps.py`, `tools/compare_offsets.py`,
   `tools/check_resave.py`, `tools/check_properties.py`, `tools/check_replay.py` and
-  `tools/check_conversation.py` run them. The conversation test also needs each case's
-  spec copied into `build/baselines/<case>/`, and for the specs in
-  `tests/conversations/`, add-conversation's level of each in
+  `tools/check_conversation.py` and `tools/check_graphs.py` run them. The conversation
+  and graph tests also need each case's spec copied into `build/baselines/<case>/`, and
+  for the specs in `tests/conversations/`, add-conversation's level of each in
   `build/baselines/<case>/run1/`. Tests that need a
   package without the game use `tests/hand_made_package.h`.
 

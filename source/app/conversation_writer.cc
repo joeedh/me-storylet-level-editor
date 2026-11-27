@@ -145,8 +145,14 @@ private:
 
     std::vector<Value> entries, replies;
     for (size_t i = 0; i < spec_.entries.size(); i++) {
-      UE3_TRY_ASSIGN(Value e, entryStruct(t.entry, spec_.entries[i], i == 0));
+      bool start = std::find(spec_.starts.begin(), spec_.starts.end(), int32_t(i)) !=
+                   spec_.starts.end();
+      UE3_TRY_ASSIGN(Value e, entryStruct(t.entry, spec_.entries[i], start));
       entries.push_back(std::move(e));
+    }
+    std::vector<Value> starts;
+    for (int32_t s : spec_.starts) {
+      starts.push_back(intValue(s));
     }
     for (const ReplySpec &r : spec_.replies) {
       replies.push_back(replyStruct(t.reply, r));
@@ -165,7 +171,7 @@ private:
                                                   "Engine"));
     UE3_TRY_ASSIGN(std::vector<Property> * cp, k_.props(conv));
     *cp = {
-        prop("m_StartingList", arrayValue({intValue(0)})),
+        prop("m_StartingList", arrayValue(std::move(starts))),
         prop("m_EntryList", arrayValue(std::move(entries))),
         prop("m_ReplyList", arrayValue(std::move(replies))),
         prop("m_aMaleFaceSets", std::move(male)),
@@ -175,21 +181,41 @@ private:
         prop("m_nResRefID", intValue(spec_.resRefId)),
     };
 
+    // A silent node never fires, so it has no Kismet, as vanilla's have none.
     for (const EntrySpec &e : spec_.entries) {
-      UE3_TRY(addNode(nodeSeq, e.id, e.text, e.seconds, e.sets));
+      if (!e.silent) {
+        UE3_TRY(addNode(nodeSeq, e.id, e.text, e.seconds, e.sets));
+      }
     }
     for (const ReplySpec &r : spec_.replies) {
-      UE3_TRY(addNode(nodeSeq, r.id, r.text, r.seconds, r.sets));
+      if (!r.silent) {
+        UE3_TRY(addNode(nodeSeq, r.id, r.text, r.seconds, r.sets));
+      }
     }
     return Status();
   }
 
-  /** No node conditional; the node runs `transition`, with no argument, if given. */
-  void clearPlot(std::vector<Property> &p, std::optional<int32_t> transition)
+  /**
+   * The node's check, as vanilla writes them: a bool with the value it must have as the
+   * argument and bFireConditional false, a conditional with argument -1, or none. Then the
+   * node runs `transition`, with no argument, if given.
+   */
+  void plot(std::vector<Property> &p, const std::optional<NodeCheck> &check,
+            std::optional<int32_t> transition)
   {
-    set(p, "nConditionalFunc", intValue(-1));
-    set(p, "nConditionalParam", intValue(-1));
-    set(p, "bFireConditional", boolValue(true));
+    int32_t func = -1, param = -1;
+    bool fire = true;
+    if (check && check->kind == NodeCheck::Kind::Bool) {
+      func = check->id;
+      param = check->value ? 1 : 0;
+      fire = false;
+    }
+    else if (check) {
+      func = check->id;
+    }
+    set(p, "nConditionalFunc", intValue(func));
+    set(p, "nConditionalParam", intValue(param));
+    set(p, "bFireConditional", boolValue(fire));
     set(p, "nStateTransition", intValue(transition.value_or(-1)));
     set(p, "nStateTransitionParam", intValue(-1));
   }
@@ -218,7 +244,7 @@ private:
     set(p, "nListenerIndex", intValue(-2));
     set(p, "srText", stringRefValue(e.text));
     set(p, "sText", strValue(""));
-    clearPlot(p, e.transition);
+    plot(p, e.check, e.transition);
     set(p, "nExportID", intValue(e.id));
     set(p, "bNonTextLine", boolValue(false));
     set(p, "bSkippable", boolValue(e.skippable));
@@ -237,7 +263,7 @@ private:
     set(p, "ReplyType", enumValue(name(r.type)));
     set(p, "srText", stringRefValue(r.text));
     set(p, "sText", strValue(""));
-    clearPlot(p, r.transition);
+    plot(p, r.check, r.transition);
     set(p, "nExportID", intValue(r.id));
     set(p, "bNonTextLine", boolValue(false));
     return s;

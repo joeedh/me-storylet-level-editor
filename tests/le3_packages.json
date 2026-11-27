@@ -13,6 +13,13 @@
     {"source": "{game}/BioGame/DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc", "built": "{build}/baselines/talitalks/run1/BioD_Nor_405Engineering.pcc", "why": "Tali's case: add-conversation's edits to its host."},
     {"source": "{game}/BioGame/DLC/DLC_METR_Patch01/CookedPCConsole/BioD_Nor_204Gth.pcc", "built": "{build}/baselines/legion-ceasefire/run1/BioD_Nor_204Gth.pcc", "why": "Legion's case: add-conversation's edits to its host."}
   ],
+  "graphs": [
+    {"graph": "{repo}/tests/graphs/talitalks.json", "sameAsSpec": "{build}/baselines/talitalks/conversation-spec.json", "why": "Fit test: Tali's case as a version 2 graph."},
+    {"graph": "{repo}/tests/graphs/legion-ceasefire.json", "sameAsSpec": "{build}/baselines/legion-ceasefire/conversation-spec.json", "why": "Fit test: Legion's case as a version 2 graph."},
+    {"graph": "{repo}/tests/graphs/tali-features.json", "why": "Two starts, bool checks true and false, a conditional check, a checked reply, Shepard's line with if:, and silent entries and auto-continue replies (the in-game test's graph)."},
+    {"graph": "{repo}/tests/graphs/tali-two.json", "why": "Two conversations on one level, the second spliced after the same check."},
+    {"graph": "{repo}/tests/graphs/legion-two.json", "why": "Two conversations on one level, both before the same host start."}
+  ],
   "conversations": [
     {"spec": "{build}/baselines/talitalks/conversation-spec.json", "like": "{build}/baselines/talitalks/run1/BioD_Nor_405Engineering.pcc", "expected": [{"export": "talitalks_D.Node_Data_Sequence (Sequence)", "what": "properties: ObjName: only in the first"}], "why": "Tali's case. The spec is the one the baseline was built from (study build/mod/talitalks). LEC sets the editor-only ObjName, which the cooked schema lacks."},
     {"spec": "{build}/baselines/legion-ceasefire/conversation-spec.json", "like": "{build}/baselines/legion-ceasefire/run1/BioD_Nor_204Gth.pcc", "expected": [{"export": "legionceasefire_D.Node_Data_Sequence (Sequence)", "what": "properties: ObjName: only in the first"}], "why": "Legion's case: beforeStart, stage copy, and a transition."},

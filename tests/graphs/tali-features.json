@@ -1,0 +1,362 @@
+{
+  "version": 2,
+  "levels": [
+    {
+      "level": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc",
+      "conversations": [
+        {
+          "game": "le3",
+          "package": "talifeat_D",
+          "name": "talifeat_dlg",
+          "resRefId": 90015,
+          "host": {
+            "level": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc",
+            "template": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering_LOC_INT.pcc",
+            "conversation": "norhen_tali_relationship2_d_D.norhen_tali_relationship2_d_dlg",
+            "sequence": "Tali",
+            "after": 847,
+            "afterOutput": "False",
+            "beforeStart": false,
+            "startLike": "norhen_tali_relationship2_d_dlg",
+            "stage": "owner"
+          },
+          "conditional": 9001,
+          "played": 30003,
+          "diagnostics": {
+            "out": 30004,
+            "failed": 30005,
+            "preloadDone": 30006
+          },
+          "speakers": [],
+          "starts": [
+            0,
+            1
+          ],
+          "entries": [
+            {
+              "id": 9001800,
+              "speaker": -1,
+              "listener": -2,
+              "text": 61250010,
+              "seconds": 8.5,
+              "skippable": false,
+              "check": {
+                "bool": 30040,
+                "value": true
+              },
+              "sets": 30030,
+              "transition": null,
+              "replies": [
+                {
+                  "reply": 0,
+                  "paraphrase": 61250019,
+                  "category": "REPLY_CATEGORY_DEFAULT"
+                }
+              ]
+            },
+            {
+              "id": 9001801,
+              "speaker": -1,
+              "listener": -2,
+              "text": null,
+              "seconds": 0,
+              "skippable": true,
+              "check": null,
+              "sets": null,
+              "transition": null,
+              "replies": [
+                {
+                  "reply": 1,
+                  "paraphrase": 61250019,
+                  "category": "REPLY_CATEGORY_DEFAULT"
+                }
+              ]
+            },
+            {
+              "id": 9001802,
+              "speaker": -1,
+              "listener": -2,
+              "text": 61250012,
+              "seconds": 9.1,
+              "skippable": false,
+              "check": null,
+              "sets": 30032,
+              "transition": null,
+              "replies": [
+                {
+                  "reply": 2,
+                  "paraphrase": 61250013,
+                  "category": "REPLY_CATEGORY_AGREE"
+                },
+                {
+                  "reply": 3,
+                  "paraphrase": 61250016,
+                  "category": "REPLY_CATEGORY_DISAGREE"
+                }
+              ]
+            },
+            {
+              "id": 9001803,
+              "speaker": -1,
+              "listener": -2,
+              "text": null,
+              "seconds": 0,
+              "skippable": true,
+              "check": null,
+              "sets": null,
+              "transition": null,
+              "replies": [
+                {
+                  "reply": 2,
+                  "paraphrase": 61250013,
+                  "category": "REPLY_CATEGORY_AGREE"
+                },
+                {
+                  "reply": 3,
+                  "paraphrase": 61250016,
+                  "category": "REPLY_CATEGORY_DISAGREE"
+                }
+              ]
+            },
+            {
+              "id": 9001804,
+              "speaker": -1,
+              "listener": -2,
+              "text": 61250015,
+              "seconds": 6.6,
+              "skippable": false,
+              "check": {
+                "bool": 30041,
+                "value": false
+              },
+              "sets": 30034,
+              "transition": null,
+              "replies": []
+            },
+            {
+              "id": 9001805,
+              "speaker": -1,
+              "listener": -2,
+              "text": 61250012,
+              "seconds": 9.1,
+              "skippable": false,
+              "check": null,
+              "sets": 30035,
+              "transition": null,
+              "replies": []
+            },
+            {
+              "id": 9001806,
+              "speaker": -1,
+              "listener": -2,
+              "text": 61250015,
+              "seconds": 6.6,
+              "skippable": false,
+              "check": {
+                "conditional": 9001
+              },
+              "sets": 30038,
+              "transition": null,
+              "replies": []
+            },
+            {
+              "id": 9001807,
+              "speaker": -1,
+              "listener": -2,
+              "text": 61250018,
+              "seconds": 7.9,
+              "skippable": false,
+              "check": null,
+              "sets": 30039,
+              "transition": null,
+              "replies": [
+                {
+                  "reply": 4,
+                  "paraphrase": 61250019,
+                  "category": "REPLY_CATEGORY_DEFAULT"
+                },
+                {
+                  "reply": 5,
+                  "paraphrase": 61250019,
+                  "category": "REPLY_CATEGORY_DEFAULT"
+                }
+              ]
+            },
+            {
+              "id": 9001808,
+              "speaker": -1,
+              "listener": -2,
+              "text": null,
+              "seconds": 0,
+              "skippable": true,
+              "check": null,
+              "sets": null,
+              "transition": null,
+              "replies": [
+                {
+                  "reply": 6,
+                  "paraphrase": 61250019,
+                  "category": "REPLY_CATEGORY_DEFAULT"
+                }
+              ]
+            },
+            {
+              "id": 9001809,
+              "speaker": -1,
+              "listener": -2,
+              "text": 61250010,
+              "seconds": 8.5,
+              "skippable": false,
+              "check": null,
+              "sets": 30045,
+              "transition": null,
+              "replies": []
+            }
+          ],
+          "replies": [
+            {
+              "id": 9001900,
+              "type": "REPLY_STANDARD",
+              "text": 61250011,
+              "seconds": 2.5,
+              "check": null,
+              "sets": 30031,
+              "transition": null,
+              "entries": [
+                2
+              ]
+            },
+            {
+              "id": 9001901,
+              "type": "REPLY_STANDARD",
+              "text": 61250014,
+              "seconds": 5.2,
+              "check": null,
+              "sets": 30033,
+              "transition": null,
+              "entries": [
+                3
+              ]
+            },
+            {
+              "id": 9001902,
+              "type": "REPLY_STANDARD",
+              "text": 61250014,
+              "seconds": 5.2,
+              "check": {
+                "bool": 30042,
+                "value": true
+              },
+              "sets": 30036,
+              "transition": null,
+              "entries": [
+                6,
+                7
+              ]
+            },
+            {
+              "id": 9001903,
+              "type": "REPLY_STANDARD",
+              "text": 61250017,
+              "seconds": 6.1,
+              "check": null,
+              "sets": 30037,
+              "transition": null,
+              "entries": [
+                4,
+                5
+              ]
+            },
+            {
+              "id": 9001904,
+              "type": "REPLY_STANDARD",
+              "text": 61250011,
+              "seconds": 2.5,
+              "check": {
+                "bool": 30043,
+                "value": true
+              },
+              "sets": 30044,
+              "transition": null,
+              "entries": [
+                9
+              ]
+            },
+            {
+              "id": 9001905,
+              "type": "REPLY_AUTOCONTINUE",
+              "text": null,
+              "seconds": 0,
+              "check": null,
+              "sets": null,
+              "transition": null,
+              "entries": [
+                8
+              ]
+            },
+            {
+              "id": 9001906,
+              "type": "REPLY_AUTOCONTINUE",
+              "text": null,
+              "seconds": 0,
+              "check": null,
+              "sets": null,
+              "transition": null,
+              "entries": [
+                9
+              ]
+            }
+          ],
+          "silent": 61250019,
+          "strings": [
+            {
+              "id": 61250010,
+              "text": "Shepard. I came down to check the drive core, and I've been standing here for ten minutes thinking about Rannoch.",
+              "female": null
+            },
+            {
+              "id": 61250011,
+              "text": "Good thoughts, I hope.",
+              "female": null
+            },
+            {
+              "id": 61250012,
+              "text": "The landing teams found a valley near the old capital. Grass, Shepard. And one day nobody will need a suit to stand in it.",
+              "female": null
+            },
+            {
+              "id": 61250013,
+              "text": "Build a house there.",
+              "female": null
+            },
+            {
+              "id": 61250014,
+              "text": "Save yourself a spot in that valley, Tali. Build a house there.",
+              "female": null
+            },
+            {
+              "id": 61250015,
+              "text": "With a window. I'd like that. And once this war is over, I'm holding you to a visit.",
+              "female": null
+            },
+            {
+              "id": 61250016,
+              "text": "The war isn't over.",
+              "female": null
+            },
+            {
+              "id": 61250017,
+              "text": "Hold on to that. But don't get comfortable. The Reapers are still out there.",
+              "female": null
+            },
+            {
+              "id": 61250018,
+              "text": "I know. But for the first time, we have something to go back to. That makes me fight harder, not softer.",
+              "female": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

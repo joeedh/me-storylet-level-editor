@@ -1,7 +1,8 @@
 # Conversation graphs: checks, several starts, silent nodes
 
 **Status:** planned 2026-11-26, pressure-tested and revised the same day (see "Review").
-Not started.
+Steps 1 to 5 are done the same day: `melevel build-conversations` builds the graphs, and
+every check passes. Step 6, in game, is next.
 
 ## Goal
 
@@ -108,6 +109,8 @@ entries).
       asked to add it and allocate it whenever a node is silent (step 1).
     - at least one spoken node.
 - **Diagnostics,** when given, are all three bools, as the graph types them.
+- **Strings:** ids positive and unique; `female` null. Every node's `text` has one, and
+  every paraphrase but `silent`; `silent` has none.
 
 ## Writer changes
 
@@ -154,6 +157,18 @@ dir>]`:
     - `skippable` true on silent entries;
     - confirmation that a version 2 file is the input it means to hand over.
    Record the answers here.
+
+   **Answered 2026-11-26** by the study session: yes to all three, in its step 8.
+    - The version 2 file is the input, with `convgraph.ts`'s shapes as of `d8b956d`, plus
+      `silent` (null when no node is silent) and skippable silent entries. Its step 7
+      (gendered text, `22a54b3`) changes no graph shape.
+    - `silent` is allocated after all of a scene's strings, so it is never a node's text.
+      It is the no-wheel paraphrase, which also links to every auto-continue reply.
+    - The lowering always ends a starting list on an unchecked entry, and adds starts in
+      ascending order, so the reader's start rules hold for everything it produces.
+    - **Strings:** at the study's suggestion, each conversation also carries its strings,
+      `strings: [{id, text, female}]`, for a later TLK writer. The reader checks them
+      (below) and refuses a gendered string for now, as `compile` does.
 2. **The graph reader,** with a unit test covering each refusal above, on hand-written
    graphs.
 3. **The writer, its checks and the command.** Check:
@@ -186,7 +201,62 @@ dir>]`:
       Shepard line, and a silent entry carrying the wheel.
     - PlotHarness logs which node bools fire; the plan records them.
 
+### Done, 2026-11-26
+
+- **The reader** (`app/conversation_graph.h`) reads the study's shapes plus `silent` and
+  `strings`. The rules it shares with the spec reader are `checkConversationSpec`; the
+  field reader both use is `app/json_fields.h`. `test_app_conversation_graph` covers each
+  refusal above, and that two conversations in a level need distinct packages, resource
+  ids and conditionals.
+- **The writer:** starts, a start's `aSpeakerList`, checks, and no Kismet for silent
+  nodes. A version 1 spec's level is unchanged: both real cases still build the levels
+  played in step 9 of milestone 1 (`97b93e5b`, `a10865f2`), and the four builder cases
+  still pass.
+- **The command,** `melevel build-conversations`: each conversation is checked on the
+  level as it stood after it, before a later one splices in front of its start. Then:
+    - the level, read back, must equal the one in memory;
+    - each change to the host must be one some conversation makes;
+    - undo and redo must be exact.
+- **Graphs,** in `tests/graphs/`, run by `tools/check_graphs.py` (ctest
+  `le3_graphs_check`):
+    - **fit tests:** `talitalks.json` and `legion-ceasefire.json`, the real cases as
+      graphs, build levels byte-equal to their specs';
+    - `tali-features.json`, the step 6 graph: 10 entries and 7 replies, 5 of them
+      silent. 125 exports: each of the 12 spoken nodes' objects and bools, the start
+      branch and the diagnostics, and nothing for the silent nodes;
+    - `tali-two.json` and `legion-two.json`: a second conversation on each level, after
+      the same check and before the same start.
+    - The test graphs were made with a one-off script from the real cases' specs and the
+      study's `tlk-strings.xml`; they hold the mod's text, no game data.
+    - **Against the study's own output** (study `b1a6aa1`, its step 8): `storylet compile`
+      of `talitalks` and `legion-ceasefire`, run with `-o` into our `build/`, writes graph
+      files identical to the fit tests' `tests/graphs/` files. Built, they give the same
+      levels, and every check passes.
+- **Tamper tests,** each one line of the writer changed, rebuilt and restored, on
+  `tali-features.json`. Each was caught:
+    - only entry 0's `aSpeakerList` set: "entry 9001801: speakers";
+    - a bool check's param inverted: 3 nodes' checks;
+    - a silent entry given Kismet: the object counts, and "is silent but has a ConvNode";
+    - the starting list cut to its first entry: "the starting list";
+    - a conditional written with `bFireConditional` false: "entry 9001806: check".
+- **Found, then settled: which of two starts at one splice is tried first.**
+    - As first built, an `after` splice went in front of the ones already there
+      (847 False → 9005 → 9001), and a `beforeStart` splice behind (9002 → 9006 → the
+      start). So when both conditionals passed, the later conversation won in one mode
+      and the earlier in the other.
+    - **The study's decision:** the earlier in the file wins, in both modes. The engine
+      breaks ties by content order, and the author sets the order of a change set's
+      `conversations:`. Its compile doesn't stop two conversations at one splice from
+      both passing.
+    - **Now:** `build-conversations` writes `beforeStart` conversations in file order,
+      then `after` ones in reverse. Tali's chain is 847 False → 9001 → 9005.
+    - **A new check,** `checkSplicePriority`: where two conversations splice at the same
+      place, the later one's check must be reached from the earlier one's `False`.
+      Building in plain file order fails it: "talitalks_D splices in where talisecond_D
+      does, but isn't tried first".
+
 ## Open questions
+
 
 - **Speakers on starts:** vanilla's longer lists (`[-1, 0]` and the like) name extra
   speakers. They come with the speaker work.

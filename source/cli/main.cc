@@ -43,6 +43,7 @@ struct Command {
 constexpr Command kCommands[] = {
     {"version", version},
     {"add-conversation", addConversation},
+    {"build-conversations", buildConversations},
     {"compare", compare},
     {"dump", dump},
     {"offsets", offsets},

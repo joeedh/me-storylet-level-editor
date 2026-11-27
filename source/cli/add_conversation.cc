@@ -7,6 +7,7 @@
 
 #include "cli/commands.h"
 #include "cli/load.h"
+#include "cli/report.h"
 
 #include "app/conversation_check.h"
 #include "app/conversation_spec.h"
@@ -32,27 +33,6 @@ namespace {
 
 using coredcc::JsonWriter;
 using namespace ue3;
-
-void strings(JsonWriter &w, const char *key, const std::vector<std::string> &list)
-{
-  w.key(key).beginArray();
-  for (const std::string &s : list) {
-    w.string(s);
-  }
-  w.endArray();
-}
-
-void differences(JsonWriter &w, const char *key, const std::vector<ExportDifference> &list)
-{
-  w.key(key).beginArray();
-  for (const ExportDifference &d : list) {
-    w.beginObject();
-    w.key("key").string(d.key);
-    strings(w, "what", d.what);
-    w.endObject();
-  }
-  w.endArray();
-}
 
 /** The class in an export key "path (class)". */
 std::string_view keyClass(std::string_view key)
@@ -215,8 +195,8 @@ int addConversation(const Args &args)
   w.key("commands").integer(steps);
   w.endObject();
   w.key("checks").beginObject();
-  strings(w, "spec", specProblems.value());
-  strings(w, "host", hostProblems.value());
+  writeStrings(w, "spec", specProblems.value());
+  writeStrings(w, "host", hostProblems.value());
   w.key("undoGivesHost").boolean(undoes);
   w.key("redoGivesLevel").boolean(redoes);
   w.endObject();
@@ -226,21 +206,21 @@ int addConversation(const Args &args)
     w.key(cls).integer(n);
   }
   w.endObject();
-  strings(w, "importsAdded", h.importsOnlyInB);
-  strings(w, "removed", h.onlyInA);
-  strings(w, "importsRemoved", h.importsOnlyInA);
-  differences(w, "changed", h.differ);
+  writeStrings(w, "importsAdded", h.importsOnlyInB);
+  writeStrings(w, "removed", h.onlyInA);
+  writeStrings(w, "importsRemoved", h.importsOnlyInA);
+  writeDifferences(w, "changed", h.differ);
   w.endObject();
   if (vsLike) {
     w.key("againstLike").beginObject();
     w.key("sha256").string(likeLoaded->sha256);
     w.key("paired").integer(int64_t(vsLike->paired));
     w.key("equal").integer(int64_t(vsLike->equal));
-    strings(w, "onlyInLike", vsLike->onlyInA);
-    strings(w, "onlyInOurs", vsLike->onlyInB);
-    strings(w, "importsOnlyInLike", vsLike->importsOnlyInA);
-    strings(w, "importsOnlyInOurs", vsLike->importsOnlyInB);
-    differences(w, "differ", vsLike->differ);
+    writeStrings(w, "onlyInLike", vsLike->onlyInA);
+    writeStrings(w, "onlyInOurs", vsLike->onlyInB);
+    writeStrings(w, "importsOnlyInLike", vsLike->importsOnlyInA);
+    writeStrings(w, "importsOnlyInOurs", vsLike->importsOnlyInB);
+    writeDifferences(w, "differ", vsLike->differ);
     w.endObject();
   }
   // A level that fails a check stays in the output folder, for inspection; the exit says so.

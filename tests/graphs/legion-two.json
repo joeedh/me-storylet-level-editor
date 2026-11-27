@@ -1,0 +1,238 @@
+{
+  "version": 2,
+  "levels": [
+    {
+      "level": "DLC/DLC_METR_Patch01/CookedPCConsole/BioD_Nor_204Gth.pcc",
+      "conversations": [
+        {
+          "game": "le3",
+          "package": "legionceasefire_D",
+          "name": "legionceasefire_dlg",
+          "resRefId": 90012,
+          "host": {
+            "level": "DLC/DLC_METR_Patch01/CookedPCConsole/BioD_Nor_204Gth.pcc",
+            "template": "DLC/DLC_METR_Patch01/CookedPCConsole/BioD_Nor_204Gth_LOC_INT.pcc",
+            "conversation": "norgth_legion_d_D.norgth_legion_d_dlg",
+            "sequence": "Legion",
+            "after": null,
+            "afterOutput": null,
+            "beforeStart": true,
+            "startLike": "norgth_legion_d_dlg",
+            "stage": "copy"
+          },
+          "conditional": 9002,
+          "played": 30012,
+          "diagnostics": {
+            "out": 30015,
+            "failed": 30016,
+            "preloadDone": 30017
+          },
+          "speakers": [],
+          "starts": [
+            0
+          ],
+          "entries": [
+            {
+              "id": 9001301,
+              "speaker": -1,
+              "listener": -2,
+              "text": 61250020,
+              "seconds": 7.2,
+              "skippable": false,
+              "check": null,
+              "sets": 30018,
+              "transition": null,
+              "replies": [
+                {
+                  "reply": 0,
+                  "paraphrase": 61250029,
+                  "category": "REPLY_CATEGORY_DEFAULT"
+                }
+              ]
+            },
+            {
+              "id": 9001302,
+              "speaker": -1,
+              "listener": -2,
+              "text": 61250022,
+              "seconds": 11.3,
+              "skippable": false,
+              "check": null,
+              "sets": 30019,
+              "transition": null,
+              "replies": [
+                {
+                  "reply": 1,
+                  "paraphrase": 61250023,
+                  "category": "REPLY_CATEGORY_AGREE"
+                },
+                {
+                  "reply": 2,
+                  "paraphrase": 61250026,
+                  "category": "REPLY_CATEGORY_DISAGREE"
+                }
+              ]
+            },
+            {
+              "id": 9001303,
+              "speaker": -1,
+              "listener": -2,
+              "text": 61250025,
+              "seconds": 5.5,
+              "skippable": false,
+              "check": null,
+              "sets": 30020,
+              "transition": null,
+              "replies": []
+            },
+            {
+              "id": 9001304,
+              "speaker": -1,
+              "listener": -2,
+              "text": 61250028,
+              "seconds": 2.8,
+              "skippable": false,
+              "check": null,
+              "sets": 30021,
+              "transition": null,
+              "replies": []
+            }
+          ],
+          "replies": [
+            {
+              "id": 9001401,
+              "type": "REPLY_STANDARD",
+              "text": 61250021,
+              "seconds": 5.1,
+              "check": null,
+              "sets": 30022,
+              "transition": null,
+              "entries": [
+                1
+              ]
+            },
+            {
+              "id": 9001402,
+              "type": "REPLY_STANDARD",
+              "text": 61250024,
+              "seconds": 6.7,
+              "check": null,
+              "sets": 30023,
+              "transition": 9000,
+              "entries": [
+                2
+              ]
+            },
+            {
+              "id": 9001403,
+              "type": "REPLY_STANDARD",
+              "text": 61250027,
+              "seconds": 4.5,
+              "check": null,
+              "sets": 30014,
+              "transition": null,
+              "entries": [
+                3
+              ]
+            }
+          ],
+          "silent": 61250029,
+          "strings": [
+            {
+              "id": 61250020,
+              "text": "Shepard. The quarian fleet is moving on Rannoch. Our consensus cannot agree on how this ends.",
+              "female": null
+            },
+            {
+              "id": 61250021,
+              "text": "If the admirals offered a ceasefire, would the geth accept it?",
+              "female": null
+            },
+            {
+              "id": 61250022,
+              "text": "Some of our programs would accept. Others calculate that the creators will not stop until we are gone. A ceasefire needs preparation, or it will not hold.",
+              "female": null
+            },
+            {
+              "id": 61250023,
+              "text": "Prepare them for it.",
+              "female": null
+            },
+            {
+              "id": 61250024,
+              "text": "Then start preparing. If I get the admirals to talk, I want the geth ready to answer.",
+              "female": null
+            },
+            {
+              "id": 61250025,
+              "text": "Understood. We will share this with the consensus. Some will listen.",
+              "female": null
+            },
+            {
+              "id": 61250026,
+              "text": "Not yet.",
+              "female": null
+            },
+            {
+              "id": 61250027,
+              "text": "We're not there yet. Let's get through Rannoch first.",
+              "female": null
+            },
+            {
+              "id": 61250028,
+              "text": "Acknowledged. We will wait.",
+              "female": null
+            }
+          ]
+        },
+        {
+          "game": "le3",
+          "package": "legionsecond_D",
+          "name": "legionsecond_dlg",
+          "resRefId": 90017,
+          "host": {
+            "level": "DLC/DLC_METR_Patch01/CookedPCConsole/BioD_Nor_204Gth.pcc",
+            "template": "DLC/DLC_METR_Patch01/CookedPCConsole/BioD_Nor_204Gth_LOC_INT.pcc",
+            "conversation": "norgth_legion_d_D.norgth_legion_d_dlg",
+            "sequence": "Legion",
+            "after": null,
+            "afterOutput": null,
+            "beforeStart": true,
+            "startLike": "norgth_legion_d_dlg",
+            "stage": "copy"
+          },
+          "conditional": 9006,
+          "played": 30047,
+          "diagnostics": null,
+          "speakers": [],
+          "starts": [
+            0
+          ],
+          "entries": [
+            {
+              "id": 9001301,
+              "speaker": -1,
+              "listener": -2,
+              "text": 61250020,
+              "seconds": 7.2,
+              "skippable": false,
+              "check": null,
+              "sets": null,
+              "transition": null,
+              "replies": []
+            }
+          ],
+          "replies": [],
+          "silent": null,
+          "strings": [
+            {
+              "id": 61250020,
+              "text": "Shepard. The quarian fleet is moving on Rannoch. Our consensus cannot agree on how this ends.",
+              "female": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

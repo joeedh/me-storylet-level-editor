@@ -37,4 +37,13 @@ ue3::Result<std::vector<std::string>> checkHostChanges(const ConversationSpec &s
                                                        const ue3::PackageComparison &c,
                                                        ue3::Schemas &schemas);
 
+/**
+ * Where two of a level's conversations splice in at the same place (the same check and
+ * output, or before the same start), the earlier in `conversations` is tried first: the
+ * later one's check is reached from the earlier one's `False`. What doesn't hold.
+ */
+ue3::Result<std::vector<std::string>> checkSplicePriority(
+    const std::vector<ConversationSpec> &conversations, const ue3::Package &level,
+    ue3::Schemas &schemas);
+
 } // namespace melevel::app

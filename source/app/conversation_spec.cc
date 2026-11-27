@@ -1,6 +1,6 @@
 #include "app/conversation_spec.h"
 
-#include "app/json.h"
+#include "app/json_fields.h"
 
 #include <algorithm>
 #include <climits>
@@ -14,113 +14,6 @@ namespace {
 using ue3::Error;
 using ue3::Result;
 using ue3::Status;
-
-/** An object's members, read once each, with unknown keys refused. */
-class Fields {
-public:
-  Fields(const Json &object, std::string where) : object_(object), where_(std::move(where)) {}
-
-  Status checkObject() const
-  {
-    if (object_.kind() != Json::Kind::Object) {
-      return Error(where_ + " isn't an object");
-    }
-    return Status();
-  }
-
-  /** Refuses keys other than `known`. */
-  Status only(std::initializer_list<std::string_view> known) const
-  {
-    for (const auto &[key, value] : object_.members()) {
-      if (std::find(known.begin(), known.end(), key) == known.end()) {
-        return Error(where_ + " has an unknown key \"" + key + "\"");
-      }
-    }
-    return Status();
-  }
-
-  /** The member, or null if it is absent or JSON null. */
-  const Json *get(std::string_view key) const
-  {
-    const Json *v = object_.find(key);
-    return v && !v->isNull() ? v : nullptr;
-  }
-
-  Status string(std::string_view key, std::string &out, bool required = true) const
-  {
-    const Json *v = get(key);
-    if (!v) {
-      return required ? Error(where_ + " needs \"" + std::string(key) + "\"") : Status();
-    }
-    auto s = v->string();
-    if (!s) {
-      return Error(where() + std::string(key) + " isn't a string");
-    }
-    out = *s;
-    return Status();
-  }
-
-  Status int32(std::string_view key, int32_t &out) const
-  {
-    std::optional<int32_t> v;
-    UE3_TRY(optionalInt32(key, v));
-    if (!v) {
-      return Error(where_ + " needs \"" + std::string(key) + "\"");
-    }
-    out = *v;
-    return Status();
-  }
-
-  Status optionalInt32(std::string_view key, std::optional<int32_t> &out) const
-  {
-    const Json *v = get(key);
-    if (!v) {
-      return Status();
-    }
-    auto i = v->integer();
-    if (!i || *i < INT32_MIN || *i > INT32_MAX) {
-      return Error(where() + std::string(key) + " isn't a 32-bit integer");
-    }
-    out = int32_t(*i);
-    return Status();
-  }
-
-  Status float32(std::string_view key, float &out) const
-  {
-    const Json *v = get(key);
-    if (!v) {
-      return Error(where_ + " needs \"" + std::string(key) + "\"");
-    }
-    auto f = v->number32();
-    if (!f) {
-      return Error(where() + std::string(key) + " isn't a number");
-    }
-    out = *f;
-    return Status();
-  }
-
-  Status boolean(std::string_view key, bool &out) const
-  {
-    const Json *v = get(key);
-    if (!v) {
-      return Status();
-    }
-    auto b = v->boolean();
-    if (!b) {
-      return Error(where() + std::string(key) + " isn't true or false");
-    }
-    out = *b;
-    return Status();
-  }
-
-  const std::string &name() const { return where_; }
-
-private:
-  std::string where() const { return where_ + "'s "; }
-
-  const Json &object_;
-  std::string where_;
-};
 
 Status strings(const Json *v, const std::string &what, std::vector<std::string> &out)
 {
@@ -192,7 +85,9 @@ Status readReply(const Json &j, size_t i, ReplySpec &r)
   return Status();
 }
 
-Status check(const ConversationSpec &s)
+} // namespace
+
+Status checkConversationSpec(const ConversationSpec &s)
 {
   if (s.entries.empty()) {
     return Error("a conversation needs at least one entry");
@@ -248,10 +143,97 @@ Status check(const ConversationSpec &s)
       return Error("transition " + std::to_string(*r.transition) + " must be a positive id");
     }
   }
+
+  // Starts.
+  if (s.starts.empty()) {
+    return Error("a conversation needs a starting entry");
+  }
+  for (size_t i = 0; i < s.starts.size(); i++) {
+    int32_t e = s.starts[i];
+    if (e < 0 || size_t(e) >= s.entries.size()) {
+      return Error("starts: there is no entry " + std::to_string(e));
+    }
+    if (i > 0 && e <= s.starts[i - 1]) {
+      return Error("starts must be ascending, as vanilla's are, with no repeats");
+    }
+  }
+  if (s.entries[size_t(s.starts.back())].check) {
+    return Error("the last start must be unchecked: the start sets the played bool first, so "
+                 "if every check failed, nothing would play");
+  }
+
+  // Checks.
+  auto checkOk = [](const std::optional<NodeCheck> &c) { return !c || c->id >= 0; };
+  for (const EntrySpec &e : s.entries) {
+    if (!checkOk(e.check)) {
+      return Error("entry " + std::to_string(e.id) + ": a check's id can't be negative");
+    }
+  }
+  for (const ReplySpec &r : s.replies) {
+    if (!checkOk(r.check)) {
+      return Error("reply " + std::to_string(r.id) + ": a check's id can't be negative");
+    }
+  }
+
+  // Silent nodes.
+  bool spoken = false;
+  auto silentNode = [&](const std::string &what, int32_t text, float seconds,
+                        const std::optional<int32_t> &sets,
+                        const std::optional<int32_t> &transition) -> Status {
+    if (!s.silent || *s.silent <= 0) {
+      return Error(what + " is silent, so the conversation needs a positive silent id");
+    }
+    if (text != *s.silent) {
+      return Error(what + " is silent, so its text must be the silent id");
+    }
+    if (sets || transition) {
+      return Error(what + " is silent, so it never fires its node: it can't set a bool or "
+                          "run a transition");
+    }
+    if (seconds != 0) {
+      return Error(what + " is silent, so it has no length");
+    }
+    return Status();
+  };
+  for (const EntrySpec &e : s.entries) {
+    std::string what = "entry " + std::to_string(e.id);
+    if (!e.silent) {
+      spoken = true;
+      continue;
+    }
+    UE3_TRY(silentNode(what, e.text, e.seconds, e.sets, e.transition));
+    if (!e.skippable) {
+      return Error(what + " is silent, so it must be skippable, as vanilla's all are");
+    }
+  }
+  for (const ReplySpec &r : s.replies) {
+    std::string what = "reply " + std::to_string(r.id);
+    if (!r.silent) {
+      spoken = true;
+      continue;
+    }
+    if (r.type != "REPLY_AUTOCONTINUE") {
+      return Error(what + " is silent, which only an auto-continue reply may be");
+    }
+    UE3_TRY(silentNode(what, r.text, r.seconds, r.sets, r.transition));
+  }
+  if (!spoken) {
+    return Error("a conversation needs a node that isn't silent");
+  }
+  if (s.silent) {
+    for (const EntrySpec &e : s.entries) {
+      if (!e.silent && e.text == *s.silent) {
+        return Error("entry " + std::to_string(e.id) + "'s text is the silent id");
+      }
+    }
+    for (const ReplySpec &r : s.replies) {
+      if (!r.silent && r.text == *s.silent) {
+        return Error("reply " + std::to_string(r.id) + "'s text is the silent id");
+      }
+    }
+  }
   return Status();
 }
-
-} // namespace
 
 Result<ConversationSpec> readConversationSpec(std::string_view json)
 {
@@ -322,7 +304,7 @@ Result<ConversationSpec> readConversationSpec(std::string_view json)
       s.replies.push_back(std::move(r));
     }
   }
-  UE3_TRY(check(s));
+  UE3_TRY(checkConversationSpec(s));
   return s;
 }
 

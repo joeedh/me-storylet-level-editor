@@ -242,6 +242,26 @@ Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
     expect(intIn(s, "nStateTransition") == want.value_or(-1), what + ": transition");
     expect(intIn(s, "nStateTransitionParam") == -1, what + ": transition argument");
   };
+  // The check, as the writer writes it (conversation_writer.cc, `plot`).
+  auto checked = [&](const Value &s, const std::optional<NodeCheck> &want,
+                     const std::string &what) {
+    bool isBool = want && want->kind == NodeCheck::Kind::Bool;
+    int32_t func = want ? want->id : -1;
+    int32_t param = isBool ? (want->value ? 1 : 0) : -1;
+    expect(intIn(s, "nConditionalFunc") == func && intIn(s, "nConditionalParam") == param &&
+               intIn(s, "bFireConditional") == (isBool ? 0 : 1),
+           what + ": check");
+  };
+  auto intsIn = [](const std::vector<Property> &props, std::string_view name) {
+    std::vector<int32_t> out;
+    if (const Property *q = find(props, name)) {
+      for (const Value &v : q->value.items) {
+        out.push_back(v.i);
+      }
+    }
+    return out;
+  };
+  expect(intsIn(*cp, "m_StartingList") == spec.starts, "the starting list");
   for (size_t i = 0; i < std::min(es.size(), spec.entries.size()); i++) {
     const Value &e = es[i];
     const EntrySpec &want = spec.entries[i];
@@ -260,6 +280,12 @@ Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
     }
     expect(same, what + ": replies");
     transition(e, want.transition, what);
+    checked(e, want.check, what);
+    bool start = std::find(spec.starts.begin(), spec.starts.end(), int32_t(i)) !=
+                 spec.starts.end();
+    expect(intsIn(e.props, "aSpeakerList") == (start ? std::vector<int32_t>{-1}
+                                               : std::vector<int32_t>{}),
+           what + ": speakers (a start's are the owner; no other entry has any)");
   }
   for (size_t i = 0; i < std::min(rs.size(), spec.replies.size()); i++) {
     const Value &r = rs[i];
@@ -276,15 +302,18 @@ Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
     }
     expect(got == want.entries, what + ": entries");
     transition(r, want.transition, what);
+    checked(r, want.check, what);
   }
 
   // Each node's Kismet: its line and length, and the bool it sets.
   std::optional<int32_t> nodeSeq = level.intOf(conv, "MatineeSequence");
   std::map<int32_t, ObjectIndex> convNodes;
+  std::map<std::string, size_t> nodeObjects;
   if (nodeSeq && *nodeSeq > 0) {
     UE3_TRY_ASSIGN(const std::vector<Property> *sp, level.props(*nodeSeq));
     if (const Property *objects = find(*sp, "SequenceObjects")) {
       for (const Value &v : objects->value.items) {
+        nodeObjects[level.className(v.i)]++;
         if (level.className(v.i) == "BioSeqEvt_ConvNode") {
           if (std::optional<int32_t> id = level.intOf(v.i, "m_nNodeID")) {
             convNodes[*id] = v.i;
@@ -298,16 +327,35 @@ Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
     float seconds;
     std::optional<int32_t> sets;
   };
+  // Silent nodes have no Kismet at all; every spoken node has one of each object.
   std::vector<Node> nodes;
+  std::vector<int32_t> silent;
   for (const EntrySpec &e : spec.entries) {
-    nodes.push_back({e.id, e.text, e.seconds, e.sets});
+    if (e.silent) {
+      silent.push_back(e.id);
+    }
+    else {
+      nodes.push_back({e.id, e.text, e.seconds, e.sets});
+    }
   }
   for (const ReplySpec &r : spec.replies) {
-    nodes.push_back({r.id, r.text, r.seconds, r.sets});
+    if (r.silent) {
+      silent.push_back(r.id);
+    }
+    else {
+      nodes.push_back({r.id, r.text, r.seconds, r.sets});
+    }
   }
-  expect(convNodes.size() == nodes.size(),
-         std::to_string(convNodes.size()) + " ConvNodes for " +
-             std::to_string(nodes.size()) + " nodes");
+  for (const char *cls : {"BioSeqEvt_ConvNode", "SeqAct_Interp", "InterpData",
+                          "BioSeqAct_EndCurrentConvNode"}) {
+    expect(nodeObjects[cls] == nodes.size(), std::to_string(nodeObjects[cls]) + " " + cls +
+                                                 " for " + std::to_string(nodes.size()) +
+                                                 " spoken nodes");
+  }
+  for (int32_t id : silent) {
+    expect(!convNodes.count(id),
+           "node " + std::to_string(id) + " is silent but has a ConvNode");
+  }
   for (const Node &n : nodes) {
     std::string what = "node " + std::to_string(n.id);
     auto it = convNodes.find(n.id);
@@ -420,6 +468,53 @@ Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
                            }),
                std::string("our start's ") + output + " doesn't rejoin " + spec.startLike +
                    "'s Out");
+      }
+    }
+  }
+  return problems;
+}
+
+Result<std::vector<std::string>> checkSplicePriority(
+    const std::vector<ConversationSpec> &conversations, const Package &p, Schemas &schemas)
+{
+  Level level(p, schemas);
+  auto checkOf = [&](int32_t conditional) -> ObjectIndex {
+    for (size_t i = 0; i < p.exports.size(); i++) {
+      ObjectIndex o = ObjectIndex(i + 1);
+      if (level.className(o) == "BioSeqAct_PMCheckConditional" &&
+          level.intOf(o, "m_nIndex") == conditional) {
+        return o;
+      }
+    }
+    return 0;
+  };
+  auto sameSplice = [](const ConversationSpec &a, const ConversationSpec &b) {
+    if (a.sequence != b.sequence || a.beforeStart != b.beforeStart) {
+      return false;
+    }
+    return a.beforeStart ? a.startLike == b.startLike
+                         : a.after == b.after && a.afterOutput == b.afterOutput;
+  };
+  std::vector<std::string> problems;
+  for (size_t i = 0; i < conversations.size(); i++) {
+    for (size_t j = i + 1; j < conversations.size(); j++) {
+      const ConversationSpec &a = conversations[i], &b = conversations[j];
+      if (!sameSplice(a, b)) {
+        continue;
+      }
+      // Follow False from a's check; each step is one check, so the chain is short.
+      ObjectIndex at = checkOf(a.conditional), want = checkOf(b.conditional);
+      bool reached = false;
+      for (size_t step = 0; at && step < conversations.size() && !reached; step++) {
+        std::vector<ObjectIndex> next = level.targets(at, "False");
+        at = next.size() == 1 && level.className(next[0]) == "BioSeqAct_PMCheckConditional"
+                 ? next[0]
+                 : 0;
+        reached = at && at == want;
+      }
+      if (!reached) {
+        problems.push_back(a.package + " splices in where " + b.package +
+                           " does, but isn't tried first");
       }
     }
   }
