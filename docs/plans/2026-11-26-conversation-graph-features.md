@@ -225,7 +225,16 @@ dir>]`:
 - **Found: a wheel with one passing reply doesn't show,** on silent and spoken entries
   alike (runs A and C, against A2). A game rule, not a writer problem; recorded in
   `docs/debugging.md`. The study tells authors (its `schema-evolution.md`, `15483f4`).
-- **Not tested in game:** two conversations on one level.
+- **Two conversations on one level,** played 2026-11-26: the study's change set
+  `tali-two` (study `ce985bc`), two conversations after 847 False in Tali's sequence.
+    - Built end to end: the study's compile, the exporter's `compile --write-cnd` (with
+      `--allow-modded`, since our DLC mods were installed) and `add-strings`, then
+      `build-conversations` (`5067c18e`), in library mod `talitwo`. It reuses the
+      talitalks folder, whose Internal Name TLK ID (61250200) is above the strings, as
+      the study's README requires.
+    - On `Save_0038`, as expected: first 9003 passed and the first conversation played to
+      its `Out`; at the next check 9003 failed and 9004 passed, so the second played;
+      after that both failed.
 
 ### Done, 2026-11-26
 
