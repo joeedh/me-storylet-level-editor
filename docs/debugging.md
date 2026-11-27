@@ -74,7 +74,7 @@ took real effort to find, or when you learn a diagnostic technique worth reusing
   entries alike (runs A and C); with two passing replies the same silent entry showed
   the wheel (run A2). Vanilla has 129 silent entries carrying wheels of two or more
   (study session's count).
-- **Fix:** none needed. The study means to record it as a rule for authors: a choice
-  whose `requires` hides every other reply just plays.
+- **Fix:** none needed. The study tells authors that a choice whose `requires` hides
+  every other reply is taken without a wheel (its `schema-evolution.md`, `15483f4`).
 - **How to spot it next time:** in PlotHarness's log, the reply's bool comes exactly the
   previous line's length after it, with no extra seconds for a choice.

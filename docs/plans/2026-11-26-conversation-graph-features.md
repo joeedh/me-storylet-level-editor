@@ -224,7 +224,7 @@ dir>]`:
     - **C,** 30040: a spoken wheel with one passing reply.
 - **Found: a wheel with one passing reply doesn't show,** on silent and spoken entries
   alike (runs A and C, against A2). A game rule, not a writer problem; recorded in
-  `docs/debugging.md`. The study means to record it for authors.
+  `docs/debugging.md`. The study tells authors (its `schema-evolution.md`, `15483f4`).
 - **Not tested in game:** two conversations on one level.
 
 ### Done, 2026-11-26
