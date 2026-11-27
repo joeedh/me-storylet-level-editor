@@ -12,6 +12,19 @@ took real effort to find, or when you learn a diagnostic technique worth reusing
 
 ## Entries
 
+### A skippable unvoiced line never ends
+
+- **Symptom:** an unvoiced entry with `bSkippable` true stays on screen until the player
+  presses skip, though its matinee has finished: in PlotHarness, a bool on the Interp's
+  `Completed` comes at the line's length, and the next node only at the skip.
+- **Cause:** the conversation controller (native) ignores `Completed` for a skippable
+  line with text and no VO, and `m_bAutoAdvanceSkippableLinesWithNoVO` is false.
+- **Fix:** also set the entry's `bNonTextLine`. The line then shows its text, ends after
+  its `InterpLength`, and can still be skipped (probe of 2026-11-26,
+  `plans/2026-11-26-skippable-lines.md`). Leaving out the VO track doesn't help: the VO
+  track is what shows the text.
+- **How to spot it next time:** a line that waits, with its Completed bool set on time.
+
 ### A failed build still passes ctest
 
 - **Symptom:** MSVC's build failed (a warning treated as an error), and then

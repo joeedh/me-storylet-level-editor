@@ -10,6 +10,8 @@
 test_init;
 
 using melevel::app::checkProbe;
+using melevel::app::entryNonTextLine;
+using melevel::app::EntrySpec;
 using melevel::app::GraphLevel;
 using melevel::app::NodeProbe;
 using melevel::app::probeOf;
@@ -80,7 +82,8 @@ void testValid()
   test_assert(probe.value().size() == 1 && probe.value().count("m_D.m_dlg"));
   const auto &c = probe.value().at("m_D.m_dlg");
   const NodeProbe &e = probeOf(&c, 1);
-  test_assert(e.nonTextLine && e.subtitle == 14 && !e.voTrack && e.completedSets == 32);
+  test_assert(e.nonTextLine == true && e.subtitle == 14 && !e.voTrack &&
+              e.completedSets == 32);
   test_assert((e.describe() == std::vector<std::string>{"nonTextLine=true", "subtitle=14",
                                                         "voTrack=false",
                                                         "completedSets=32"}));
@@ -88,6 +91,16 @@ void testValid()
   test_assert(!r.nonTextLine && !r.subtitle && r.voTrack && r.completedSets == 33);
   // A node without settings, and no probe at all, are built plainly.
   test_assert(probeOf(&c, 5).describe().empty() && probeOf(nullptr, 1).describe().empty());
+  // The writer's rule: a spoken skippable entry is a non-text line, unless a probe says.
+  std::vector<GraphLevel> levels = graph();
+  const auto &spec = levels[0].conversations[0];
+  test_assert(entryNonTextLine(spec.entries[0], probeOf(nullptr, 1)));
+  test_assert(!entryNonTextLine(spec.entries[1], probeOf(nullptr, 2))); // silent
+  test_assert(!entryNonTextLine(spec.entries[2], probeOf(nullptr, 5))); // unskippable
+  NodeProbe off;
+  off.nonTextLine = false;
+  test_assert(!entryNonTextLine(spec.entries[0], off));
+  test_assert((off.describe() == std::vector<std::string>{"nonTextLine=false"}));
 }
 
 void testRefusals()

@@ -20,7 +20,11 @@ Result<NodeProbe> readNode(const Json &value, const std::string &where)
   UE3_TRY(f.checkObject());
   UE3_TRY(f.only({"nonTextLine", "subtitle", "voTrack", "completedSets"}));
   NodeProbe n;
-  UE3_TRY(f.boolean("nonTextLine", n.nonTextLine));
+  if (f.get("nonTextLine")) {
+    bool b = false;
+    UE3_TRY(f.boolean("nonTextLine", b));
+    n.nonTextLine = b;
+  }
   UE3_TRY(f.optionalInt32("subtitle", n.subtitle));
   UE3_TRY(f.boolean("voTrack", n.voTrack));
   UE3_TRY(f.optionalInt32("completedSets", n.completedSets));
@@ -36,7 +40,7 @@ std::vector<std::string> NodeProbe::describe() const
 {
   std::vector<std::string> out;
   if (nonTextLine) {
-    out.push_back("nonTextLine=true");
+    out.push_back(*nonTextLine ? "nonTextLine=true" : "nonTextLine=false");
   }
   if (subtitle) {
     out.push_back("subtitle=" + std::to_string(*subtitle));
@@ -128,6 +132,11 @@ Status checkProbe(const Probe &probe, const std::vector<GraphLevel> &levels)
     }
   }
   return Status();
+}
+
+bool entryNonTextLine(const EntrySpec &entry, const NodeProbe &probe)
+{
+  return probe.nonTextLine.value_or(entry.skippable && !entry.silent);
 }
 
 const NodeProbe &probeOf(const ConversationProbe *probe, int32_t node)

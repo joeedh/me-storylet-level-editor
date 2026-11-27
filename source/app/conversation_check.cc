@@ -270,7 +270,8 @@ Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
     expect(intIn(e, "nExportID") == want.id, "entry " + std::to_string(i) + ": id");
     expect(intIn(e, "srText") == want.text, what + ": text");
     expect(intIn(e, "bSkippable") == (want.skippable ? 1 : 0), what + ": skippable");
-    expect(intIn(e, "bNonTextLine") == (probeOf(probe, want.id).nonTextLine ? 1 : 0),
+    bool nonText = entryNonTextLine(want, probeOf(probe, want.id));
+    expect(intIn(e, "bNonTextLine") == (nonText ? 1 : 0),
            what + ": non-text line");
     const Property *links = find(e.props, "ReplyListNew");
     bool same = links && links->value.items.size() == want.replies.size();

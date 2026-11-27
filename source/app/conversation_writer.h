@@ -23,8 +23,12 @@
  *    (`after`) or in front of an existing conversation start (`beforeStart`); True sets
  *    the played bool, then preloads and plays the start.
  *
- * One difference: LEC sets `ObjName` on the node sequence, an editor-only property that
- * cooked schemas lack, so the writer can't write it and the game ignores it.
+ * Two differences:
+ *
+ *  - LEC sets `ObjName` on the node sequence, an editor-only property that cooked schemas
+ *    lack, so the writer can't write it and the game ignores it.
+ *  - A spoken entry the player can skip is also a non-text line (`bNonTextLine`), so that
+ *    it ends by itself (`entryNonTextLine`). `add-conversation` doesn't set it.
  */
 namespace melevel::app {
 

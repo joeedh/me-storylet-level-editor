@@ -1,7 +1,8 @@
 # Skippable unvoiced lines that end by themselves
 
 **Status:** planned 2026-11-26, pressure-tested and revised the same day (see "Review").
-Steps 1 and 2 done; step 3, the play test, next.
+Done: `bNonTextLine` works, and the writer sets it on skippable spoken entries. The
+study's compiler is to mark its lines skippable.
 
 ## Goal
 
@@ -170,13 +171,51 @@ proven. `skippable` is already in the graph, so the probe graph sets it there.
     - The probe graph is `tests/graphs/tali-skip.json`, made with its probe file by a
       one-off script, and is a case of `le3_graphs_check`. Its level is `5a95e1da`.
     - Without a probe, builds are unchanged: the fit tests are still byte-equal.
+- **Step 3, played 2026-11-26** with library mod `taliskip`, on `Save_0038`.
+    - Times from PlotHarness, from each line's start bool to the next node's:
+
+      | Probe | Length | Hands-off | Skip run |
+      |---|---|---|---|
+      | 1, unskippable | 7 s | 7.0 s | 7.0 s, refused |
+      | 2, non-text | 8 s | 8.0 s | 2.1 s |
+      | 3, non-text, subtitle track | 9 s | 9.0 s | 2.7 s |
+      | 4, no VO track | 10 s | 29.1 s, until skipped | 10.0 s |
+      | 5, skippable only | 11 s | 19.2 s, until skipped | 6.4 s |
+      | 6, non-text, wheel | 12 s | chosen at 30.7 s | chosen at 9.8 s |
+      | 7, non-text, last | 13 s | 13.0 s | 3.1 s |
+
+    - **`bNonTextLine` with `bSkippable` works:** the line shows its text, ends by
+      itself after its `InterpLength`, and can be skipped (2, 3 and 7). With a wheel
+      (6), the wheel showed while the line was still up, as on voiced lines. Each
+      Completed bool came at the line's end or at the skip.
+    - **The VO track draws the subtitle.** Probe 3 showed only Tali's line, never the
+      track's string; probe 4, with no VO track, showed no text.
+    - **A plain skippable line waits for a skip, though its matinee completes** (5, and 4
+      in the hands-off run): the controller ignores `Completed` for it, as probe 2 of the
+      study found.
+    - **Probe 4's skip at 2 s did nothing visible,** and the line ended at its matinee's
+      end. In the hands-off run, a skip after the matinee ended it at once. So with no VO
+      track, a skip seems to wait for the matinee.
+    - **No `ConvError` sound** when probe 1's skip was refused, so the review's way to
+      tell a refused skip from no press doesn't hold. The times told them apart instead.
+    - Shepard's lines kept their 2.5 s in both runs, so no press carried over.
+- **Step 4, decided 2026-11-26** (the user's choice): the writer sets `bNonTextLine` on
+  every spoken entry the player can skip, and the graph doesn't change. So the study's
+  compiler only needs to mark its unvoiced lines `skippable: true`.
+    - `entryNonTextLine` (`app/conversation_probe.h`) holds the rule, and the checks
+      expect it. A probe's `nonTextLine` overrides it, so that probes 4 and 5 still build
+      as played: the probe level is still `5a95e1da`.
+    - The step-8 spec `tali-variants` has a skippable entry, so its level now differs from
+      the exporter's build in that entry's `bNonTextLine`. The case lists it as expected.
+    - The rejected option was a `nonTextLine` field in the graph: more control, but a
+      schema change for a flag that always goes with `skippable`.
 
 ## Open questions
 
-- **Skipping replies:** untested. The skip run covers the Shepard lines too.
-- **Other candidates,** only if these fail:
-    - `bAlwaysHideSubtitle` with a subtitle track, as Tali's song does;
-    - `SkipConversation`, a console command, run on Completed.
+- **Skipping a non-text line with a wheel:** untried. The user waited for the wheel.
+- **Skipping replies:** untried; the user didn't press during Shepard's lines.
+- **Other effects of `bNonTextLine`:** none seen, but the native code is unread. Vanilla
+  uses it only on lines with no text.
 
 ## Review
 

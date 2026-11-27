@@ -19,7 +19,8 @@
  * The file is `{"version": 1, "conversations": {"<package>.<name>": {"<node id>": {...}}}}`,
  * keyed by conversation because node ids repeat across conversations. A node's settings:
  *
- *  - `nonTextLine` (entries): the entry's `bNonTextLine`;
+ *  - `nonTextLine` (entries): the entry's `bNonTextLine`, in place of the writer's rule
+ *    (`entryNonTextLine`);
  *  - `subtitle` (entries): a string id, shown by a `BioEvtSysTrackSubtitles` track in the
  *    node's InterpGroup for the line's length;
  *  - `voTrack` (entries): false leaves out the node's VO-elements track;
@@ -29,7 +30,7 @@
 namespace melevel::app {
 
 struct NodeProbe {
-  bool nonTextLine = false;
+  std::optional<bool> nonTextLine;
   std::optional<int32_t> subtitle;
   bool voTrack = true;
   std::optional<int32_t> completedSets;
@@ -56,5 +57,13 @@ ue3::Status checkProbe(const Probe &probe, const std::vector<GraphLevel> &levels
 
 /** The probe's settings for `node`, or the plain ones if it has none. */
 const NodeProbe &probeOf(const ConversationProbe *probe, int32_t node);
+
+/**
+ * An entry's `bNonTextLine`: the probe's if it gives one, else true for a spoken entry the
+ * player can skip. Our lines have no VO, and a skippable line with no VO waits until
+ * skipped unless it is a non-text line; one still shows its text, ends after its length,
+ * and can be skipped (the probe of 2026-11-26, `docs/plans/2026-11-26-skippable-lines.md`).
+ */
+bool entryNonTextLine(const EntrySpec &entry, const NodeProbe &probe);
 
 } // namespace melevel::app

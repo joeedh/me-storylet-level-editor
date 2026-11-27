@@ -247,7 +247,7 @@ private:
     set(p, "sText", strValue(""));
     plot(p, e.check, e.transition);
     set(p, "nExportID", intValue(e.id));
-    set(p, "bNonTextLine", boolValue(probeOf(probe_, e.id).nonTextLine));
+    set(p, "bNonTextLine", boolValue(entryNonTextLine(e, probeOf(probe_, e.id))));
     set(p, "bSkippable", boolValue(e.skippable));
     return s;
   }
