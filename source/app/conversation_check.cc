@@ -1,5 +1,6 @@
 #include "app/conversation_check.h"
 
+#include "ue3/package_builder.h"
 #include "ue3/properties.h"
 #include "ue3/values.h"
 
@@ -263,6 +264,35 @@ Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
     return out;
   };
   expect(intsIn(*cp, "m_StartingList") == spec.starts, "the starting list");
+
+  // The speakers, written only when there are some, each split as the engine splits names;
+  // and the face sets: Shepard's, the owner's, then one named after each speaker's tag.
+  const Property *speakerList = find(*cp, "m_aSpeakerList");
+  expect(spec.speakers.empty() == !speakerList, "the speaker list is there or not");
+  if (speakerList) {
+    bool same = speakerList->value.items.size() == spec.speakers.size();
+    for (size_t k = 0; same && k < spec.speakers.size(); k++) {
+      NameRef n = speakerList->value.items[k].name;
+      auto [base, number] = splitNumber(spec.speakers[k].tag);
+      same = n.index >= 0 && size_t(n.index) < p.names.size() &&
+             p.names[size_t(n.index)].text == base && n.number == number;
+    }
+    expect(same, "the speaker list's tags");
+  }
+  if (!spec.speakers.empty()) {
+    for (const char *list : {"m_aMaleFaceSets", "m_aFemaleFaceSets"}) {
+      const Property *sets = find(*cp, list);
+      bool ok = sets && sets->value.items.size() == spec.speakers.size() + 2;
+      std::string suffix = std::string(list) == "m_aMaleFaceSets" ? "_M" : "_F";
+      for (size_t k = 0; ok && k < spec.speakers.size(); k++) {
+        std::string want = "_" + faceSetTag(probe, spec.speakers[k].tag) + suffix;
+        std::string got = p.objectName(sets->value.items[k + 2].i);
+        ok = got.size() >= want.size() &&
+             equalsNoCase(got.substr(got.size() - want.size()), want);
+      }
+      expect(ok, std::string(list) + ": one per speaker, after Shepard's and the owner's");
+    }
+  }
   for (size_t i = 0; i < std::min(es.size(), spec.entries.size()); i++) {
     const Value &e = es[i];
     const EntrySpec &want = spec.entries[i];
@@ -287,9 +317,11 @@ Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
     checked(e, want.check, what);
     bool start = std::find(spec.starts.begin(), spec.starts.end(), int32_t(i)) !=
                  spec.starts.end();
-    expect(intsIn(e.props, "aSpeakerList") == (start ? std::vector<int32_t>{-1}
+    expect(intsIn(e.props, "aSpeakerList") == (start ? startSpeakers(spec, int32_t(i))
                                                : std::vector<int32_t>{}),
-           what + ": speakers (a start's are the owner; no other entry has any)");
+           what + ": speakers (a start's are those it reaches; no other entry has any)");
+    expect(intIn(e, "nSpeakerIndex") == want.speaker, what + ": speaker");
+    expect(intIn(e, "nListenerIndex") == want.listener, what + ": listener");
   }
   for (size_t i = 0; i < std::min(rs.size(), spec.replies.size()); i++) {
     const Value &r = rs[i];

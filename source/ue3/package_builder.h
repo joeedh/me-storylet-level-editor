@@ -12,6 +12,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 /**
@@ -21,6 +22,9 @@
  * writes each list from the schemas. The result is the edits a `PackageEditor` applies.
  */
 namespace ue3 {
+
+/** Splits "Foo_3" into "Foo" and number 4, as the engine does; otherwise number 0. */
+std::pair<std::string_view, int32_t> splitNumber(std::string_view text);
 
 class PackageBuilder : public NameSource {
 public:

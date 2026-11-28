@@ -130,10 +130,14 @@ Result<BuiltLevel> buildLevel(const Args &args, const app::GraphLevel &graph,
     }
     auto p = probe.find(c.name);
     const app::ConversationProbe *probed = p == probe.end() ? nullptr : &p->second;
-    for (const auto &[id, node] : probed ? *probed : app::ConversationProbe{}) {
+    static const app::ConversationProbe plain;
+    for (const auto &[id, node] : (probed ? *probed : plain).nodes) {
       for (const std::string &s : node.describe()) {
         c.probed.push_back("node " + std::to_string(id) + ": " + s);
       }
+    }
+    for (const auto &[tag, from] : (probed ? *probed : plain).faceSetsFrom) {
+      c.probed.push_back("speaker " + tag + ": faceSetsFrom=" + from);
     }
     auto written = app::writeConversation(spec, work, t->second.package, schemas, probed);
     if (!written.ok()) {

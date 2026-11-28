@@ -16,8 +16,10 @@
  * out in game what the game does with them. They stay out of the graph, which is the
  * study's schema, until one is proven (`docs/plans/2026-11-26-skippable-lines.md`).
  *
- * The file is `{"version": 1, "conversations": {"<package>.<name>": {"<node id>": {...}}}}`,
- * keyed by conversation because node ids repeat across conversations. A node's settings:
+ * The file is `{"version": 2, "conversations": {"<package>.<name>": {...}}}`, keyed by
+ * conversation because node ids repeat across conversations. A conversation's probe has
+ * `nodes`, by node id, and `faceSetsFrom`, which gives a speaker another tag's face sets
+ * (for a tag no face set is named after). A node's settings:
  *
  *  - `nonTextLine` (entries): the entry's `bNonTextLine`, in place of the writer's rule
  *    (`entryNonTextLine`);
@@ -39,8 +41,15 @@ struct NodeProbe {
   std::vector<std::string> describe() const;
 };
 
-/** A conversation's probed nodes, by node id. */
-using ConversationProbe = std::map<int32_t, NodeProbe>;
+struct ConversationProbe {
+  /** Probed nodes, by node id. */
+  std::map<int32_t, NodeProbe> nodes;
+  /** Speakers' tags, each with the tag whose face sets it takes. */
+  std::map<std::string, std::string> faceSetsFrom;
+};
+
+/** The tag whose face sets speaker `tag` takes: its own unless the probe says. */
+std::string faceSetTag(const ConversationProbe *probe, const std::string &tag);
 
 /** Each probed conversation, by `<package>.<name>`. */
 using Probe = std::map<std::string, ConversationProbe>;
@@ -49,9 +58,9 @@ using Probe = std::map<std::string, ConversationProbe>;
 ue3::Result<Probe> readProbe(std::string_view json);
 
 /**
- * Refuses a probe that doesn't fit `levels`: a conversation or node not in them, a silent
- * node (it has no Kismet), an id that is both an entry and a reply, and an entry's setting
- * on a reply.
+ * Refuses a probe that doesn't fit `levels`: a conversation, node or speaker not in them, a
+ * silent node (it has no Kismet), an id that is both an entry and a reply, and an entry's
+ * setting on a reply.
  */
 ue3::Status checkProbe(const Probe &probe, const std::vector<GraphLevel> &levels);
 

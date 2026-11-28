@@ -34,8 +34,22 @@ struct ReplyLink {
   std::string category;
 };
 
+/** The games' speaker indices for Shepard and the owner; speakers are 0 and up. */
+constexpr int32_t kPlayerSpeaker = -2;
+constexpr int32_t kOwnerSpeaker = -1;
+
+/** A speaker besides the owner and Shepard, found by the game by its actor's tag. */
+struct SpeakerSpec {
+  std::string tag;
+  /** "existing" (an actor in the level) or "party" (a squadmate). */
+  std::string binding;
+};
+
 struct EntrySpec {
   int32_t id = 0;
+  /** Speaker indices: the owner speaks to Shepard unless given. */
+  int32_t speaker = kOwnerSpeaker;
+  int32_t listener = kPlayerSpeaker;
   /** The line's string id; for a silent entry, the conversation's `silent` id. */
   int32_t text = 0;
   /** No line: no Kismet, and nothing it sets or runs. */
@@ -97,6 +111,7 @@ struct ConversationSpec {
   std::vector<int32_t> starts = {0};
   /** A string id no TLK holds, for silent nodes and no-wheel paraphrases. */
   std::optional<int32_t> silent;
+  std::vector<SpeakerSpec> speakers;
   std::vector<EntrySpec> entries;
   std::vector<ReplySpec> replies;
   std::optional<Diagnostics> diagnostics;
@@ -118,8 +133,19 @@ ue3::Result<ConversationSpec> readConversationSpec(std::string_view json);
  *  - checks: ids not negative;
  *  - silent nodes: entries and auto-continue replies only, with the `silent` id given and
  *    positive, no bool, transition or length, and entries skippable, as vanilla's are; at
- *    least one node that isn't silent, and no spoken node's text equal to `silent`.
+ *    least one node that isn't silent, and no spoken node's text equal to `silent`;
+ *  - speakers: bound `existing` or `party`, with tags non-empty and distinct ignoring case,
+ *    and each speaking or listening on some entry; an entry spoken by the owner or a
+ *    speaker, and heard by Shepard, the owner or a speaker. Vanilla does no other.
  */
 ue3::Status checkConversationSpec(const ConversationSpec &spec);
+
+/**
+ * A start's `aSpeakerList`: the speakers of the entries reachable from entry `start`, in
+ * preorder depth-first order of first visit (the entry, then each of its replies' entries
+ * in turn), silent entries included and listeners not. Vanilla's rule, on 7,177 of 7,178
+ * starts (`docs/plans/2026-11-26-speakers.md`); breadth-first order differs on 370.
+ */
+std::vector<int32_t> startSpeakers(const ConversationSpec &spec, int32_t start);
 
 } // namespace melevel::app

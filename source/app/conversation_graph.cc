@@ -14,9 +14,6 @@ using ue3::Result;
 using ue3::Status;
 
 constexpr int64_t kGraphVersion = 2;
-/** The games' speaker indices for the conversation's owner and for Shepard. */
-constexpr int32_t kOwner = -1;
-constexpr int32_t kPlayer = -2;
 
 Status list(const Fields &f, std::string_view key, const Json *&out)
 {
@@ -85,13 +82,9 @@ Status readEntry(const Json &j, const std::string &where, EntrySpec &e)
   UE3_TRY(f.exactly({"id", "speaker", "listener", "text", "seconds", "skippable", "check",
                      "sets", "transition", "replies"}));
   UE3_TRY(f.int32("id", e.id));
-  int32_t speaker = 0, listener = 0;
-  UE3_TRY(f.int32("speaker", speaker));
-  UE3_TRY(f.int32("listener", listener));
-  if (speaker != kOwner || listener != kPlayer) {
-    return Error(where + ": only the owner speaking to Shepard can be built yet (speaker -1, "
-                         "listener -2)");
-  }
+  // Their ranges are checked with the speakers, in checkConversationSpec.
+  UE3_TRY(f.int32("speaker", e.speaker));
+  UE3_TRY(f.int32("listener", e.listener));
   UE3_TRY(readText(f, e.text, e.silent));
   UE3_TRY(f.float32("seconds", e.seconds));
   UE3_TRY(f.boolean("skippable", e.skippable));
@@ -239,9 +232,14 @@ Result<ConversationSpec> readConversation(const Json &j, const std::string &wher
   }
   const Json *speakers = nullptr;
   UE3_TRY(list(f, "speakers", speakers));
-  if (!speakers->items().empty()) {
-    return Error(where + " has speakers besides the owner and Shepard, which can't be built "
-                         "yet");
+  for (size_t i = 0; i < speakers->items().size(); i++) {
+    Fields sf(speakers->items()[i], where + " speaker " + std::to_string(i));
+    UE3_TRY(sf.checkObject());
+    UE3_TRY(sf.exactly({"tag", "binding"}));
+    SpeakerSpec sp;
+    UE3_TRY(sf.string("tag", sp.tag));
+    UE3_TRY(sf.string("binding", sp.binding));
+    s.speakers.push_back(std::move(sp));
   }
   s.starts.clear();
   UE3_TRY(ints(f, "starts", s.starts));

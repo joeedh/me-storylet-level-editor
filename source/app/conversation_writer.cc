@@ -38,8 +38,42 @@ struct Template {
   FaceSets faceSets;
 };
 
+/**
+ * A speaker's face sets in the template package: `FXA_<conv>_<tag>_M` and `_F`, both in
+ * the same `<conv>_D` package, the first such pair in table order. Vanilla names every
+ * speaker's set so (`docs/plans/2026-11-26-speakers.md`).
+ */
+Result<std::pair<std::string, std::string>> speakerFaceSets(const Package &tpl,
+                                                            const std::string &tag)
+{
+  for (size_t i = 0; i < tpl.exports.size(); i++) {
+    const ExportEntry &x = tpl.exports[i];
+    if (tpl.className(x.classIndex) != "FaceFXAnimSet" || x.outer <= 0) {
+      continue;
+    }
+    std::string outer = tpl.objectName(x.outer);
+    if (outer.size() < 2 || !equalsNoCase(outer.substr(outer.size() - 2), "_D")) {
+      continue;
+    }
+    std::string stem = "FXA_" + outer.substr(0, outer.size() - 2) + "_" + tag;
+    if (!equalsNoCase(tpl.objectName(ObjectIndex(i + 1)), stem + "_M")) {
+      continue;
+    }
+    std::string male = tpl.objectPath(ObjectIndex(i + 1));
+    std::string female = male.substr(0, male.size() - 2) + "_F";
+    for (size_t k = 0; k < tpl.exports.size(); k++) {
+      if (equalsNoCase(tpl.objectPath(ObjectIndex(k + 1)), female) &&
+          tpl.className(tpl.exports[k].classIndex) == "FaceFXAnimSet") {
+        return std::pair{male, tpl.objectPath(ObjectIndex(k + 1))};
+      }
+    }
+  }
+  return Error("the template package has no face sets for speaker " + tag + " (FXA_<conv>_" +
+               tag + "_M and _F)");
+}
+
 Result<Template> readTemplate(const ConversationSpec &spec, const Package &tpl,
-                              Schemas &schemas)
+                              Schemas &schemas, const ConversationProbe *probe)
 {
   size_t index = tpl.exports.size();
   for (size_t i = 0; i < tpl.exports.size(); i++) {
@@ -95,6 +129,19 @@ Result<Template> readTemplate(const ConversationSpec &spec, const Package &tpl,
     t.faceSets.female.push_back(tpl.objectPath(v.i));
   }
   t.faceSets.nonSpeaker = tpl.objectPath(non->value.i);
+  // With speakers: Shepard's and the owner's slots from the template, then one per speaker.
+  if (!spec.speakers.empty()) {
+    if (t.faceSets.male.size() < 2 || t.faceSets.female.size() < 2) {
+      return Error(spec.templateConversation + " has fewer than two face set slots");
+    }
+    t.faceSets.male.resize(2);
+    t.faceSets.female.resize(2);
+    for (const SpeakerSpec &sp : spec.speakers) {
+      UE3_TRY_ASSIGN(auto sets, speakerFaceSets(tpl, faceSetTag(probe, sp.tag)));
+      t.faceSets.male.push_back(sets.first);
+      t.faceSets.female.push_back(sets.second);
+    }
+  }
   return t;
 }
 
@@ -109,7 +156,7 @@ public:
 
   Result<ConversationEdits> run()
   {
-    UE3_TRY_ASSIGN(Template t, readTemplate(spec_, tpl_, schemas_));
+    UE3_TRY_ASSIGN(Template t, readTemplate(spec_, tpl_, schemas_, probe_));
     // The template's structs, with their names moved into the host's table.
     UE3_TRY_ASSIGN(t.entry, k_.translate(tpl_, t.entry, nullptr));
     UE3_TRY_ASSIGN(t.reply, k_.translate(tpl_, t.reply, nullptr));
@@ -148,7 +195,9 @@ private:
     for (size_t i = 0; i < spec_.entries.size(); i++) {
       bool start = std::find(spec_.starts.begin(), spec_.starts.end(), int32_t(i)) !=
                    spec_.starts.end();
-      UE3_TRY_ASSIGN(Value e, entryStruct(t.entry, spec_.entries[i], start));
+      UE3_TRY_ASSIGN(Value e, entryStruct(t.entry, spec_.entries[i],
+                                          start ? startSpeakers(spec_, int32_t(i))
+                                                : std::vector<int32_t>{}));
       entries.push_back(std::move(e));
     }
     std::vector<Value> starts;
@@ -175,12 +224,21 @@ private:
         prop("m_StartingList", arrayValue(std::move(starts))),
         prop("m_EntryList", arrayValue(std::move(entries))),
         prop("m_ReplyList", arrayValue(std::move(replies))),
-        prop("m_aMaleFaceSets", std::move(male)),
-        prop("m_aFemaleFaceSets", std::move(female)),
-        prop("MatineeSequence", objectValue(nodeSeq)),
-        prop("m_pNonSpeakerFaceFXSet", objectValue(non)),
-        prop("m_nResRefID", intValue(spec_.resRefId)),
     };
+    // Vanilla writes the speakers only when there are some, straight after the replies. A
+    // tag is split as the engine splits names (gthleg_marine_1), so that it matches.
+    if (!spec_.speakers.empty()) {
+      std::vector<Value> tags;
+      for (const SpeakerSpec &sp : spec_.speakers) {
+        tags.push_back(nameValue(package_.nameRef(sp.tag)));
+      }
+      cp->push_back(prop("m_aSpeakerList", arrayValue(std::move(tags))));
+    }
+    cp->push_back(prop("m_aMaleFaceSets", std::move(male)));
+    cp->push_back(prop("m_aFemaleFaceSets", std::move(female)));
+    cp->push_back(prop("MatineeSequence", objectValue(nodeSeq)));
+    cp->push_back(prop("m_pNonSpeakerFaceFXSet", objectValue(non)));
+    cp->push_back(prop("m_nResRefID", intValue(spec_.resRefId)));
 
     // A silent node never fires, so it has no Kismet, as vanilla's have none.
     for (const EntrySpec &e : spec_.entries) {
@@ -221,7 +279,9 @@ private:
     set(p, "nStateTransitionParam", intValue(-1));
   }
 
-  Result<Value> entryStruct(const Value &tmpl, const EntrySpec &e, bool start)
+  /** An entry's struct; `speakers` is its `aSpeakerList`, empty unless it's a start. */
+  Result<Value> entryStruct(const Value &tmpl, const EntrySpec &e,
+                            const std::vector<int32_t> &speakers)
   {
     Value s = tmpl;
     const Property *links = find(s.props, "ReplyListNew");
@@ -240,9 +300,13 @@ private:
     }
     std::vector<Property> &p = s.props;
     set(p, "ReplyListNew", arrayValue(std::move(details)));
-    set(p, "aSpeakerList", start ? arrayValue({intValue(-1)}) : arrayValue({}));
-    set(p, "nSpeakerIndex", intValue(-1));
-    set(p, "nListenerIndex", intValue(-2));
+    std::vector<Value> list;
+    for (int32_t speaker : speakers) {
+      list.push_back(intValue(speaker));
+    }
+    set(p, "aSpeakerList", arrayValue(std::move(list)));
+    set(p, "nSpeakerIndex", intValue(e.speaker));
+    set(p, "nListenerIndex", intValue(e.listener));
     set(p, "srText", stringRefValue(e.text));
     set(p, "sText", strValue(""));
     plot(p, e.check, e.transition);

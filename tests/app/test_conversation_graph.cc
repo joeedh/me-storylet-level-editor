@@ -45,14 +45,21 @@ const char *kGraph = R"({"version": 2, "levels": [{"level": "L.pcc", "conversati
               {"id": 12, "text": "c", "female": null}, {"id": 13, "text": "d", "female": null}]
 }]}]})";
 
-/** The graph with `from` (which must occur once) replaced by `to`, read. */
-bool readsWith(const std::string &from, const std::string &to)
+/** The graph with each `from` (which must occur once) replaced by its `to`, read. */
+bool readsWithAll(const std::vector<std::pair<std::string, std::string>> &changes)
 {
   std::string text = kGraph;
-  size_t at = text.find(from);
-  test_assert(at != std::string::npos && text.find(from, at + 1) == std::string::npos);
-  text.replace(at, from.size(), to);
+  for (const auto &[from, to] : changes) {
+    size_t at = text.find(from);
+    test_assert(at != std::string::npos && text.find(from, at + 1) == std::string::npos);
+    text.replace(at, from.size(), to);
+  }
   return readConversationGraph(text).ok();
+}
+
+bool readsWith(const std::string &from, const std::string &to)
+{
+  return readsWithAll({{from, to}});
 }
 
 void testValid()
@@ -85,11 +92,6 @@ void testRefusals()
                                                  "\"failed\": 2, \"preloadDone\": 3}"));
   // Not built yet.
   test_assert(!readsWith("\"game\": \"le3\"", "\"game\": \"le2\""));
-  test_assert(!readsWith("\"speakers\": []", "\"speakers\": [{\"tag\": \"x\", "
-                                             "\"binding\": \"existing\"}]"));
-  test_assert(!readsWith("{\"id\": 5, \"speaker\": -1", "{\"id\": 5, \"speaker\": 0"));
-  test_assert(!readsWith("\"id\": 5, \"speaker\": -1, \"listener\": -2",
-                         "\"id\": 5, \"speaker\": -1, \"listener\": -1"));
   test_assert(!readsWith("\"type\": \"REPLY_AUTOCONTINUE\"", "\"type\": \"REPLY_DIALOGEND\""));
   // Starts.
   test_assert(!readsWith("\"starts\": [0, 1]", "\"starts\": []"));
@@ -134,6 +136,101 @@ void testRefusals()
                          "{\"level\": \"L.pcc\", \"conversations\": []}, "));
 }
 
+/** Speakers besides the owner: entry 5 spoken by speaker 0 to speaker 1, then each
+ *  rule broken once. */
+void testSpeakers()
+{
+  const std::pair<std::string, std::string> two = {
+      "\"speakers\": []", "\"speakers\": [{\"tag\": \"nor_adams\", \"binding\": "
+                          "\"existing\"}, {\"tag\": \"hench_tali\", \"binding\": \"party\"}]"};
+  const std::pair<std::string, std::string> uses = {
+      "{\"id\": 5, \"speaker\": -1, \"listener\": -2",
+      "{\"id\": 5, \"speaker\": 0, \"listener\": 1"};
+  test_assert(readsWithAll({two, uses}));
+  auto graph = readConversationGraph([&] {
+    std::string t = kGraph;
+    for (const auto &[from, to] : {two, uses}) {
+      t.replace(t.find(from), from.size(), to);
+    }
+    return t;
+  }());
+  test_assert(graph.ok());
+  if (graph.ok()) {
+    const ConversationSpec &s = graph.value()[0].conversations[0];
+    test_assert(s.speakers.size() == 2 && s.speakers[0].tag == "nor_adams" &&
+                s.speakers[1].binding == "party");
+    test_assert(s.entries[2].speaker == 0 && s.entries[2].listener == 1);
+    test_assert(s.entries[0].speaker == -1 && s.entries[0].listener == -2);
+  }
+  auto with = [&](const std::string &from, const std::string &to) {
+    std::pair<std::string, std::string> changedTwo = two, changedUses = uses;
+    for (auto *c : {&changedTwo, &changedUses}) {
+      if (size_t at = c->second.find(from); at != std::string::npos) {
+        c->second.replace(at, from.size(), to);
+      }
+    }
+    return readsWithAll({changedTwo, changedUses});
+  };
+  // The owner may listen, and a speaker may be their own listener. Entry 1 then has a
+  // speaker listen, so that both stay in use.
+  const std::pair<std::string, std::string> first = {
+      "{\"id\": 1, \"speaker\": -1, \"listener\": -2",
+      "{\"id\": 1, \"speaker\": -1, \"listener\": 0"};
+  test_assert(readsWithAll({two, first, {uses.first, "{\"id\": 5, \"speaker\": 1, "
+                                                     "\"listener\": -1"}}));
+  test_assert(readsWithAll({two, {first.first, "{\"id\": 1, \"speaker\": -1, "
+                                               "\"listener\": 1"},
+                            {uses.first, "{\"id\": 5, \"speaker\": 0, \"listener\": 0"}}));
+  test_assert(!with("\"listener\": 1", "\"listener\": 0")); // hench_tali unused
+  // Refused: a voice, a repeated tag (ignoring case), an empty tag, an unused speaker,
+  // Shepard or an unknown index speaking, and an unknown listener.
+  test_assert(!with("\"party\"", "\"voice\""));
+  test_assert(!with("\"hench_tali\"", "\"NOR_Adams\""));
+  test_assert(!with("\"hench_tali\"", "\"\""));
+  test_assert(!with("\"speaker\": 0", "\"speaker\": -2"));
+  test_assert(!with("\"speaker\": 0", "\"speaker\": 2"));
+  test_assert(!with("\"listener\": 1", "\"listener\": 2"));
+  test_assert(!with("\"listener\": 1", "\"listener\": -3"));
+  test_assert(!readsWith("\"speakers\": []", "\"speakers\": [{\"tag\": \"x\", "
+                                             "\"binding\": \"existing\"}]"));
+  test_assert(!readsWith("{\"id\": 5, \"speaker\": -1", "{\"id\": 5, \"speaker\": 0"));
+  test_assert(!with("\"binding\": \"existing\"}, ", "\"binding\": \"existing\", \"x\": 1}, "));
+}
+
+/**
+ * A start's speakers: entry 0 (the owner) leads to entries 1 and 2, and entry 1 to entry 3,
+ * which loops back to 0. Depth-first gives [-1, 0, 2, 1]; breadth-first would give
+ * [-1, 0, 1, 2]. Entry 2 is silent and still counts; listeners don't.
+ */
+void testStartSpeakers()
+{
+  using melevel::app::EntrySpec;
+  using melevel::app::ReplyLink;
+  using melevel::app::ReplySpec;
+  using melevel::app::startSpeakers;
+  ConversationSpec s;
+  auto entry = [](int32_t speaker, int32_t listener, std::vector<int32_t> replies) {
+    EntrySpec e;
+    e.speaker = speaker;
+    e.listener = listener;
+    for (int32_t r : replies) {
+      e.replies.push_back(ReplyLink{r, 0, ""});
+    }
+    return e;
+  };
+  auto reply = [](std::vector<int32_t> entries) {
+    ReplySpec r;
+    r.entries = std::move(entries);
+    return r;
+  };
+  s.entries = {entry(-1, -2, {0}), entry(0, 2, {1}), entry(1, -2, {}), entry(2, 0, {2})};
+  s.entries[2].silent = true;
+  s.replies = {reply({1, 2}), reply({3}), reply({0})};
+  test_assert((startSpeakers(s, 0) == std::vector<int32_t>{-1, 0, 2, 1}));
+  test_assert((startSpeakers(s, 2) == std::vector<int32_t>{1}));
+  test_assert((startSpeakers(s, 3) == std::vector<int32_t>{2, -1, 0, 1}));
+}
+
 /** Two copies of the conversation in one level: they must differ in package, resource id
  *  and conditional. */
 void testTwoInALevel()
@@ -166,6 +263,8 @@ int main()
 {
   testValid();
   testRefusals();
+  testSpeakers();
+  testStartSpeakers();
   testTwoInALevel();
   return test_end();
 }

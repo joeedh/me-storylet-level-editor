@@ -19,7 +19,9 @@ std::string lower(std::string_view s)
   return out;
 }
 
-/** Splits "Foo_3" into "Foo" and number 4, as the engine does; otherwise number 0. */
+
+} // namespace
+
 std::pair<std::string_view, int32_t> splitNumber(std::string_view text)
 {
   size_t us = text.rfind('_');
@@ -40,8 +42,6 @@ std::pair<std::string_view, int32_t> splitNumber(std::string_view text)
   }
   return {text.substr(0, us), int32_t(n + 1)};
 }
-
-} // namespace
 
 PackageBuilder::PackageBuilder(const Package &host)
     : host_(host), work_(host), names_(host.names)

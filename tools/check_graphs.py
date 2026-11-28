@@ -76,9 +76,10 @@ def main():
                     want = json.load(f)["conversations"]
                 got = {c["name"]: c.get("probed", [])
                        for l in r["levels"] for c in l["conversations"]}
-                for name, nodes in want.items():
+                for name, conv in want.items():
                     listed = {p.split(":")[0] for p in got.get(name, [])}
-                    if listed != {f"node {n}" for n, s in nodes.items() if s}:
+                    if listed != ({f"node {n}" for n, s in conv.get("nodes", {}).items() if s} |
+                                  {f"speaker {t}" for t in conv.get("faceSetsFrom", {})}):
                         problems.append(f"{name}: the output doesn't list the probe's nodes")
         if not problems and "sameAsSpec" in case:
             spec = run(args, "add-conversation", expand(case["sameAsSpec"]), out + "-spec")

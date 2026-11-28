@@ -2,6 +2,7 @@
 
 #include "app/json_fields.h"
 
+#include <algorithm>
 #include <charconv>
 
 namespace melevel::app {
@@ -12,7 +13,7 @@ using ue3::Error;
 using ue3::Result;
 using ue3::Status;
 
-constexpr int64_t kProbeVersion = 1;
+constexpr int64_t kProbeVersion = 2;
 
 Result<NodeProbe> readNode(const Json &value, const std::string &where)
 {
@@ -74,20 +75,37 @@ Result<Probe> readProbe(std::string_view json)
     if (out.count(name)) {
       return Error("the probe gives " + name + " twice");
     }
-    if (nodes.kind() != Json::Kind::Object) {
-      return Error("the probe's " + name + " isn't an object");
-    }
+    Fields cf(nodes, "the probe's " + name);
+    UE3_TRY(cf.checkObject());
+    UE3_TRY(cf.only({"nodes", "faceSetsFrom"}));
     ConversationProbe &c = out[name];
-    for (const auto &[key, value] : nodes.members()) {
+    if (const Json *from = cf.get("faceSetsFrom")) {
+      if (from->kind() != Json::Kind::Object) {
+        return Error(cf.name() + "'s faceSetsFrom isn't an object");
+      }
+      for (const auto &[tag, other] : from->members()) {
+        auto t = other.string();
+        if (!t || t->empty()) {
+          return Error(cf.name() + "'s faceSetsFrom gives " + tag + " no tag");
+        }
+        c.faceSetsFrom[tag] = *t;
+      }
+    }
+    const Json *nodeList = cf.get("nodes");
+    if (nodeList && nodeList->kind() != Json::Kind::Object) {
+      return Error(cf.name() + "'s nodes aren't an object");
+    }
+    for (const auto &[key, value] : nodeList ? nodeList->members()
+                                             : std::vector<std::pair<std::string, Json>>{}) {
       int32_t id = 0;
       auto [end, ec] = std::from_chars(key.data(), key.data() + key.size(), id);
       if (ec != std::errc() || end != key.data() + key.size()) {
         return Error("the probe's " + name + " has a key that isn't a node id: " + key);
       }
-      if (c.count(id)) {
+      if (c.nodes.count(id)) {
         return Error("the probe's " + name + " gives node " + key + " twice");
       }
-      UE3_TRY_ASSIGN(c[id], readNode(value, name + " node " + key));
+      UE3_TRY_ASSIGN(c.nodes[id], readNode(value, name + " node " + key));
     }
   }
   return out;
@@ -95,7 +113,7 @@ Result<Probe> readProbe(std::string_view json)
 
 Status checkProbe(const Probe &probe, const std::vector<GraphLevel> &levels)
 {
-  for (const auto &[name, nodes] : probe) {
+  for (const auto &[name, conv] : probe) {
     const ConversationSpec *spec = nullptr;
     for (const GraphLevel &level : levels) {
       for (const ConversationSpec &c : level.conversations) {
@@ -107,7 +125,15 @@ Status checkProbe(const Probe &probe, const std::vector<GraphLevel> &levels)
     if (!spec) {
       return Error("the probe's " + name + " isn't in the graph");
     }
-    for (const auto &[id, node] : nodes) {
+    for (const auto &[tag, from] : conv.faceSetsFrom) {
+      bool listed = std::any_of(spec->speakers.begin(), spec->speakers.end(),
+                                [&](const SpeakerSpec &sp) { return sp.tag == tag; });
+      if (!listed) {
+        return Error("the probe's " + name + " gives face sets to " + tag +
+                     ", which isn't a speaker");
+      }
+    }
+    for (const auto &[id, node] : conv.nodes) {
       std::string what = name + " node " + std::to_string(id);
       const EntrySpec *entry = nullptr;
       const ReplySpec *reply = nullptr;
@@ -145,8 +171,19 @@ const NodeProbe &probeOf(const ConversationProbe *probe, int32_t node)
   if (!probe) {
     return plain;
   }
-  auto it = probe->find(node);
-  return it == probe->end() ? plain : it->second;
+  auto it = probe->nodes.find(node);
+  return it == probe->nodes.end() ? plain : it->second;
+}
+
+std::string faceSetTag(const ConversationProbe *probe, const std::string &tag)
+{
+  if (probe) {
+    auto it = probe->faceSetsFrom.find(tag);
+    if (it != probe->faceSetsFrom.end()) {
+      return it->second;
+    }
+  }
+  return tag;
 }
 
 } // namespace melevel::app

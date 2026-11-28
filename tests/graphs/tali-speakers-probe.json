@@ -1,0 +1,10 @@
+{
+ "version": 2,
+ "conversations": {
+  "talispeak_D.talispeak_dlg": {
+   "faceSetsFrom": {
+    "melevel_nobody": "nor_adams"
+   }
+  }
+ }
+}

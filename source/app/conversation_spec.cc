@@ -3,6 +3,7 @@
 #include "app/json_fields.h"
 
 #include <algorithm>
+#include <cctype>
 #include <climits>
 #include <initializer_list>
 #include <set>
@@ -87,11 +88,86 @@ Status readReply(const Json &j, size_t i, ReplySpec &r)
 
 } // namespace
 
+/** The speaker rules of `checkConversationSpec`. */
+std::vector<int32_t> startSpeakers(const ConversationSpec &spec, int32_t start)
+{
+  std::vector<int32_t> out;
+  std::vector<bool> seen(spec.entries.size());
+  auto visit = [&](auto &self, int32_t entry) -> void {
+    if (entry < 0 || size_t(entry) >= spec.entries.size() || seen[size_t(entry)]) {
+      return;
+    }
+    seen[size_t(entry)] = true;
+    const EntrySpec &e = spec.entries[size_t(entry)];
+    if (std::find(out.begin(), out.end(), e.speaker) == out.end()) {
+      out.push_back(e.speaker);
+    }
+    for (const ReplyLink &link : e.replies) {
+      if (link.reply >= 0 && size_t(link.reply) < spec.replies.size()) {
+        for (int32_t next : spec.replies[size_t(link.reply)].entries) {
+          self(self, next);
+        }
+      }
+    }
+  };
+  visit(visit, start);
+  return out;
+}
+
+static Status checkSpeakers(const ConversationSpec &s)
+{
+  auto lower = [](std::string t) {
+    std::transform(t.begin(), t.end(), t.begin(),
+                   [](unsigned char c) { return char(std::tolower(c)); });
+    return t;
+  };
+  std::set<std::string> tags;
+  for (const SpeakerSpec &sp : s.speakers) {
+    if (sp.tag.empty()) {
+      return Error("a speaker needs a tag");
+    }
+    if (sp.binding != "existing" && sp.binding != "party") {
+      return Error("speaker " + sp.tag + ": binding must be existing or party" +
+                   (sp.binding == "voice" ? " (a voice needs an actor, which the writer "
+                                            "can't add yet)"
+                                          : ""));
+    }
+    if (!tags.insert(lower(sp.tag)).second) {
+      return Error("speaker tags must differ: " + sp.tag + " is given twice");
+    }
+  }
+  int32_t count = int32_t(s.speakers.size());
+  std::vector<bool> used(s.speakers.size());
+  for (const EntrySpec &e : s.entries) {
+    std::string what = "entry " + std::to_string(e.id);
+    if (e.speaker < kOwnerSpeaker || e.speaker >= count) {
+      return Error(what + ": speaker " + std::to_string(e.speaker) +
+                   " isn't the owner or a listed speaker");
+    }
+    if (e.listener < kPlayerSpeaker || e.listener >= count) {
+      return Error(what + ": listener " + std::to_string(e.listener) +
+                   " isn't Shepard, the owner or a listed speaker");
+    }
+    for (int32_t i : {e.speaker, e.listener}) {
+      if (i >= 0) {
+        used[size_t(i)] = true;
+      }
+    }
+  }
+  for (size_t i = 0; i < used.size(); i++) {
+    if (!used[i]) {
+      return Error("speaker " + s.speakers[i].tag + " neither speaks nor listens");
+    }
+  }
+  return Status();
+}
+
 Status checkConversationSpec(const ConversationSpec &s)
 {
   if (s.entries.empty()) {
     return Error("a conversation needs at least one entry");
   }
+  UE3_TRY(checkSpeakers(s));
   std::set<int32_t> ids;
   for (const EntrySpec &e : s.entries) {
     if (!ids.insert(e.id).second) {

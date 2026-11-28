@@ -11,6 +11,7 @@ test_init;
 
 using melevel::app::checkProbe;
 using melevel::app::entryNonTextLine;
+using melevel::app::faceSetTag;
 using melevel::app::EntrySpec;
 using melevel::app::GraphLevel;
 using melevel::app::NodeProbe;
@@ -48,10 +49,10 @@ const char *kGraph = R"({"version": 2, "levels": [{"level": "L.pcc", "conversati
               {"id": 13, "text": "d", "female": null}]
 }]}]})";
 
-const char *kProbe = R"({"version": 1, "conversations": {"m_D.m_dlg": {
+const char *kProbe = R"({"version": 2, "conversations": {"m_D.m_dlg": {"nodes": {
   "1": {"nonTextLine": true, "subtitle": 14, "voTrack": false, "completedSets": 32},
   "3": {"completedSets": 33}
-}}})";
+}}}})";
 
 std::vector<GraphLevel> graph()
 {
@@ -105,7 +106,25 @@ void testValid()
 
 void testRefusals()
 {
-  test_assert(!fitsWith("\"version\": 1", "\"version\": 2"));
+  test_assert(!fitsWith("\"version\": 2", "\"version\": 1"));
+  test_assert(!fitsWith("{\"nodes\": {", "{\"extra\": 1, \"nodes\": {"));
+  // Face sets may be given only to a speaker, and the graph has none.
+  const std::string nodes = "{\"nodes\": {";
+  test_assert(!fitsWith(nodes, "{\"faceSetsFrom\": {\"x\": \"y\"}, \"nodes\": {"));
+  std::string from = kProbe;
+  from.replace(from.find(nodes), nodes.size(),
+               "{\"faceSetsFrom\": {\"x\": \"y\"}, \"nodes\": {");
+  auto read = readProbe(from);
+  test_assert(read.ok());
+  if (read.ok()) {
+    const auto &c = read.value().at("m_D.m_dlg");
+    test_assert(faceSetTag(&c, "x") == "y" && faceSetTag(&c, "z") == "z" &&
+                faceSetTag(nullptr, "x") == "x");
+  }
+  std::string empty = kProbe;
+  empty.replace(empty.find(nodes), nodes.size(),
+                "{\"faceSetsFrom\": {\"x\": \"\"}, \"nodes\": {");
+  test_assert(!readProbe(empty).ok());
   test_assert(!fitsWith("\"completedSets\": 33", "\"completedSets\": 33, \"extra\": 1"));
   test_assert(!fitsWith("\"subtitle\": 14", "\"subtitle\": 0"));
   test_assert(!fitsWith("\"completedSets\": 32", "\"completedSets\": -1"));

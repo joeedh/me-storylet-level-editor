@@ -112,7 +112,7 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
       `add-conversation` builds a spec's conversation into a copy of its host and checks
       it; `--like` compares it with add-conversation's level. `build-conversations`
       builds a conversation graph, each level once with all of its conversations, and
-      `--probe` adds a probe's node settings. Commands that write a package refuse a
+      `--probe` adds a probe's settings. Commands that write a package refuse a
       path inside a game install (`cli/load.h`).
 - `extern/coredcc/`: coredcc as a submodule, pinned to a commit. Its own submodule is
   litestl. Clone with `--recursive`, or run `git submodule update --init --recursive`.
