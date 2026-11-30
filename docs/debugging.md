@@ -12,6 +12,19 @@ took real effort to find, or when you learn a diagnostic technique worth reusing
 
 ## Entries
 
+### A line by a missing speaker never plays
+
+- **Symptom:** a conversation stops early, at a line whose speaker's actor isn't loaded;
+  the line's start bool is never set, and nothing after it plays.
+- **Cause:** the game finds each speaker by tag when the line comes up, and drops the line
+  when no actor has the tag. Seen with a control tag no actor has
+  (`plans/2026-11-26-speakers.md`, step 4).
+- **Fix:** a speaker must be loaded when their line plays: `existing` actors in the host
+  or a level always loaded with it, and `party` members only when in the party.
+- **How to spot it next time:** in PlotHarness, the last bool set is the node before the
+  missing speaker's line. Check the tag against the level's actors and their archetypes'
+  tags (many stunt actors take their tag from the archetype).
+
 ### A skippable unvoiced line never ends
 
 - **Symptom:** an unvoiced entry with `bSkippable` true stays on screen until the player
