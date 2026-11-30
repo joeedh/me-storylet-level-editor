@@ -1,7 +1,7 @@
 # A TLK writer, for gendered text
 
 **Status:** planned 2026-11-29, pressure-tested and revised the same day (see "Review").
-Steps 1 to 3 done; the test mod `taligender` is built, waiting to be played.
+Done, 2026-11-29: both Shepards played the test correctly, and the study was told.
 
 ## Goal
 
@@ -213,8 +213,10 @@ scratchpad (`tlk/`, `pressure-tlk/`).
       missing texts;
     - the probe's `externalText` names the control's id, 134217731. The graph check
       builds the gendered level too.
-- **Step 4:** the level and TLKs are in library mod `taligender`, not yet installed.
-  The graph is `tests/graphs/tali-gendered.json`:
+- **Step 4,** 2026-11-29: library mod `taligender`, installed and played by the user as
+  each Shepard, the female run after restarting the game. Everything showed as expected
+  in both runs, the control line included. The graph is
+  `tests/graphs/tali-gendered.json`:
     - the control line;
     - line 1, Tali's, gendered, and Shepard's line after it;
     - line 2, Adams's, not gendered;
@@ -222,10 +224,21 @@ scratchpad (`tlk/`, `pressure-tlk/`).
     - line 4, EDI's, gendered;
     - line 5, Tali's, not gendered.
 
+What the play showed:
+- the game loads a TLK whose tree melevel built, numbered left child first, unlike either
+  numbering vanilla ships;
+- a female Shepard sees the female text, and the male text where an id has no female
+  entry, which had been inference;
+- `Save_0044`, switched in the save editor, is female to the game: the control showed
+  "Female".
+
+- **Step 5,** 2026-11-29: the study's session was sent the command, the rules its
+  strings must keep, and the observation that English never used the female section.
+
 ## Open questions
 
-- How the game picks the female text: by the player's flag or a plot bool, and when. The
-  control line answers whether it works on `Save_0044`.
+- How the game picks the female text: by the player's flag or a plot bool, and when.
+  Only a save switched in the save editor, loaded after a restart, was tried.
 - What the game does when a language's TLK is missing. The kit always writes all 8.
 - A gendered wheel paraphrase isn't in the test.
 - Non-English languages get the English text until the study has translations.
@@ -285,5 +298,5 @@ What survived:
 - female falling back to male, as inference.
 
 Not checked by anyone: how and when the game picks female text, that it stops at an id
-out of order, that it takes a numbering vanilla doesn't use, and any limit on code
-length.
+out of order, and any limit on code length. That the game takes a numbering vanilla
+doesn't use was checked in play (step 4).

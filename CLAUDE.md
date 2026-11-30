@@ -53,8 +53,9 @@ It owns writing mods (the user's decisions, 2026-11-24 and 2026-11-25):
 
 Until each writer exists, `me-gamedata-export`'s builders do that job.
 
-- **Current plan:** `docs/plans/2026-11-29-tlk-writer.md`: melevel writes a mod's TLKs,
-  with male and female text (the user's request, 2026-11-29).
+- **Done:** `docs/plans/2026-11-29-tlk-writer.md`: melevel writes a mod's TLKs, with male
+  and female text (the user's request, 2026-11-29), played in game as both Shepards. No
+  plan is current.
 - **Done:** `docs/plans/2026-11-26-speakers.md` (speakers besides the owner) and
   `docs/plans/2026-11-26-skippable-lines.md` (unvoiced lines the player can skip that
   still end by themselves), both played in game.
