@@ -504,17 +504,22 @@ private:
     UE3_TRY_ASSIGN(ObjectIndex start,
                    k_.createSequenceObject(seq, "SFXGame.SFXSeqAct_StartConversation"));
     UE3_TRY(k_.set(start, "Conv", objectValue(out_.conversation)));
-    UE3_TRY(k_.set(start, "m_nbNodes", intValue(4)));
     UE3_TRY_ASSIGN(std::vector<Property> * lp, k_.props(like));
+    // As many nodes as the links it copies: vanilla's count always matches its links.
+    if (const Property *nodes = find(*lp, "m_nbNodes")) {
+      UE3_TRY(k_.set(start, "m_nbNodes", intValue(nodes->value.i)));
+    }
     const Property *likeVars = find(*lp, "VariableLinks");
     if (!likeVars) {
       return Error("the start of " + spec_.startLike + " has no VariableLinks");
     }
     Value varLinks = likeVars->value;
-    if (spec_.stage == "owner") {
+    if (spec_.stage != "copy") {
       for (Value &l : varLinks.items) {
         const Property *d = find(l.props, "LinkDesc");
-        if (!d || d->value.str.text != "Owner") {
+        bool keep = d && (d->value.str.text == "Owner" ||
+                          (spec_.stage == "cameras" && d->value.str.text == "Stage"));
+        if (!keep) {
           set(l.props, "LinkedVariables", arrayValue({}));
         }
       }

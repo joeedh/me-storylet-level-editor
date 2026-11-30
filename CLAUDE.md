@@ -53,9 +53,12 @@ It owns writing mods (the user's decisions, 2026-11-24 and 2026-11-25):
 
 Until each writer exists, `me-gamedata-export`'s builders do that job.
 
-- **Current plan:** `docs/plans/2026-11-29-voice-speakers.md`: speakers with no actor in
-  the level, each an invisible point of interest melevel adds (the study's request, and
-  the user's choice, 2026-11-29). Graph version 3 gives speakers a `name`.
+- **Current plan:** `docs/plans/2026-11-30-voice-camera.md`: a default stage camera for
+  voice lines, from vanilla's own shots on the start, and `stage: cameras`, which binds
+  the stage without walking anyone (the user's request, 2026-11-30).
+- **Done:** `docs/plans/2026-11-29-voice-speakers.md`: speakers with no actor in the
+  level, each an invisible point of interest melevel adds (the study's request, and the
+  user's choice, 2026-11-29), played in game. Graph version 3 gives speakers a `name`.
 - **Done:** `docs/plans/2026-11-29-tlk-writer.md`: melevel writes a mod's TLKs, with male
   and female text (the user's request, 2026-11-29), played in game as both Shepards.
 - **Done:** `docs/plans/2026-11-26-speakers.md` (speakers besides the owner) and
@@ -106,8 +109,9 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
       conversation graph (`conversation_graph.h`, `conversation-graph.json`, which adds
       checks, several starts and silent nodes), its checks (`conversation_check.h`),
       probes of node settings the graph lacks (`conversation_probe.h`), voice speakers'
-      actors (`voice_speakers.h`), a mod's strings in its eight TLKs (`mod_strings.h`),
-      and a small JSON reader with a field reader (`json_fields.h`).
+      actors (`voice_speakers.h`) and cameras (`voice_camera.h`), reading a level before
+      writing to it (`export_reader.h`), a mod's strings in its eight TLKs
+      (`mod_strings.h`), and a small JSON reader with a field reader (`json_fields.h`).
     - `cli/`: `melevel`. Every command prints one JSON document; errors are
       `{"error": {"message": ...}}` with exit code 1. `--out <file>` writes the result
       to a file instead. `dump` uses the keys of `me-gamedata-export`'s dump. `offsets`

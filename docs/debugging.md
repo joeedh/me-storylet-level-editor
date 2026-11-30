@@ -51,6 +51,19 @@ took real effort to find, or when you learn a diagnostic technique worth reusing
   tag like `foo_2_1`, read back with one. Names with one number were never affected, which
   is why the LEC comparisons never showed it.
 
+### Vanilla's conversation nodes aren't in the level
+
+- **Symptom:** every voice line's camera was chosen by name, never from vanilla's shots,
+  although vanilla's conversation on the start switches cameras on most lines.
+- **Cause:** the code looked for vanilla's `BioSeqEvt_ConvNode`s (and so their
+  `InterpData`) in the host level. Engineering has none: a vanilla conversation's node
+  Kismet is in its `_LOC_` package, beside the `BioConversation`. melevel writes its own
+  conversations' nodes into the level, which plays, so nothing had shown the difference.
+- **Fix:** `voiceCameras` looks for the nodes in the template package first, then the
+  host.
+- **How to spot it next time:** anything reading vanilla's per-line matinees from a level
+  finds no nodes. Look in the conversation's own package.
+
 ### A failed build still passes ctest
 
 - **Symptom:** MSVC's build failed (a warning treated as an error), and then

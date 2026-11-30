@@ -1,0 +1,19 @@
+{
+ "version": 2,
+ "conversations": {
+  "talicam_D.talicam_dlg": {
+   "nodes": {
+    "9002044": {
+     "switchCamera": "cam3_0_4"
+    }
+   },
+   "locations": {
+    "melevel_cam_floor": [
+     -30.2965,
+     7157.8203,
+     -1520.0
+    ]
+   }
+  }
+ }
+}

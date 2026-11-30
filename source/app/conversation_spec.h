@@ -116,7 +116,11 @@ struct ConversationSpec {
   std::optional<std::string> afterOutput;
   bool beforeStart = false;
   std::string startLike;
-  /** "copy" or "owner". */
+  /**
+   * What the start binds of `startLike`'s: "copy", all of its links; "owner", only
+   * `Owner`; "cameras", `Owner` and `Stage`, so the stage's cameras work but no actor is
+   * walked to a node (`docs/plans/2026-11-30-voice-camera.md`).
+   */
   std::string stage = "copy";
   int32_t conditional = 0;
   int32_t played = 0;

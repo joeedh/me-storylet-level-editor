@@ -21,6 +21,7 @@
 #include "app/conversation_graph.h"
 #include "app/conversation_probe.h"
 #include "app/conversation_writer.h"
+#include "app/voice_camera.h"
 #include "app/voice_speakers.h"
 #include "level/editor.h"
 #include "ue3/compare.h"
@@ -50,6 +51,8 @@ struct BuiltConversation {
   std::vector<std::string> problems;
   /** The probe's settings, as `node <id>: key=value`. */
   std::vector<std::string> probed;
+  /** The camera chosen for each voice line, or none and why. */
+  std::vector<app::VoiceCamera> cameras;
 };
 
 /** One level built, checked and written; `ok` if every check passed. */
@@ -160,6 +163,13 @@ Result<BuiltLevel> buildLevel(const Args &args, const app::GraphLevel &graph,
     }
     for (int32_t id : (probed ? *probed : plain).externalText) {
       c.probed.push_back("string " + std::to_string(id) + ": external");
+    }
+    // Voice lines' cameras go to the writer and the check as if probed.
+    UE3_TRY_ASSIGN(c.cameras, app::voiceCameras(spec, host.package, t->second.package,
+                                                schemas, probed));
+    app::ConversationProbe withCameras = app::withVoiceCameras(probed, c.cameras);
+    if (!c.cameras.empty()) {
+      probed = &withCameras;
     }
     auto written = app::writeConversation(spec, work, t->second.package, schemas, probed);
     if (!written.ok()) {
@@ -327,6 +337,25 @@ int buildConversations(const Args &args)
       writeStrings(w, "problems", c.problems);
       if (!c.probed.empty()) {
         writeStrings(w, "probed", c.probed);
+      }
+      if (!c.cameras.empty()) {
+        w.key("voiceCameras").beginArray();
+        for (const app::VoiceCamera &v : c.cameras) {
+          w.beginObject();
+          w.key("node").integer(v.node);
+          if (v.choice.camera.empty()) {
+            w.key("camera").null();
+          }
+          else {
+            w.key("camera").string(v.choice.camera);
+          }
+          w.key("reason").string(v.choice.reason);
+          if (v.choice.reason == "vanilla") {
+            w.key("uses").integer(v.choice.uses);
+          }
+          w.endObject();
+        }
+        w.endArray();
       }
       w.endObject();
     }

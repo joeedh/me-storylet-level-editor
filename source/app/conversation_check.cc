@@ -552,6 +552,31 @@ Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
                   level.className(start[0]) == "SFXSeqAct_StartConversation" &&
                   level.intOf(start[0], "Conv") == conv;
     expect(starts, "the played bool doesn't start the conversation");
+    if (ObjectIndex like = starts ? startLike(level, spec, siblings) : 0) {
+      // What it binds: all of startLike's links for "copy", else Owner (and Stage).
+      auto ours = level.props(start[0]);
+      auto theirs = level.props(like);
+      const Property *a = ours.ok() ? find(*ours.value(), "VariableLinks") : nullptr;
+      const Property *b = theirs.ok() ? find(*theirs.value(), "VariableLinks") : nullptr;
+      bool same = a && b && a->value.items.size() == b->value.items.size();
+      for (size_t k = 0; same && k < a->value.items.size(); k++) {
+        const Property *d = find(b->value.items[k].props, "LinkDesc");
+        std::string desc = d ? d->value.str.text : "";
+        bool kept = spec.stage == "copy" || desc == "Owner" ||
+                    (spec.stage == "cameras" && desc == "Stage");
+        const Property *x = find(a->value.items[k].props, "LinkedVariables");
+        const Property *y = find(b->value.items[k].props, "LinkedVariables");
+        size_t want = kept && y ? y->value.items.size() : 0;
+        same = x && x->value.items.size() == want;
+        for (size_t v = 0; same && v < want; v++) {
+          same = x->value.items[v].i == y->value.items[v].i;
+        }
+      }
+      expect(same, "the start doesn't bind what stage " + spec.stage + " binds of " +
+                       spec.startLike + "'s");
+      expect(level.intOf(start[0], "m_nbNodes") == level.intOf(like, "m_nbNodes"),
+             "the start's m_nbNodes isn't " + spec.startLike + "'s");
+    }
     if (spec.beforeStart && starts) {
       ObjectIndex like = startLike(level, spec, siblings);
       std::vector<ObjectIndex> rejoin = level.targets(like, "Out");

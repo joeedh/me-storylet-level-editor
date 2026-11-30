@@ -6,8 +6,10 @@ melevel_library(app
     conversation_probe.cc
     conversation_spec.cc
     conversation_writer.cc
+    export_reader.cc
     json.cc
     mod_strings.cc
+    voice_camera.cc
     voice_speakers.cc
   DEPS
     ue3

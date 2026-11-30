@@ -1,5 +1,7 @@
 #include "app/voice_speakers.h"
 
+#include "app/export_reader.h"
+
 #include "kismet/builder.h"
 
 #include "ue3/level.h"
@@ -22,155 +24,25 @@ constexpr uint64_t kPoiFlags = 0x0207000100000000ull;
 constexpr uint64_t kModuleFlags = 0x0007000100000000ull;
 constexpr int32_t kNoNetIndex = -1;
 
-std::string lower(std::string t)
+/** The placed BioStage on the `Stage` link of `spec`'s `startLike` start, or 0. */
+ObjectIndex startStage(ExportReader &r, const ConversationSpec &spec)
 {
-  std::transform(t.begin(), t.end(), t.begin(),
-                 [](unsigned char c) { return char(std::tolower(c)); });
-  return t;
+  ObjectIndex start = r.startOf(spec.sequence, spec.startLike);
+  for (ObjectIndex var : start ? r.linked(start, "Stage") : std::vector<ObjectIndex>{}) {
+    const Property *obj = r.find(var, "ObjValue");
+    if (obj && r.className(obj->value.i) == "BioStage" && r.location(obj->value.i)) {
+      return obj->value.i;
+    }
+  }
+  return 0;
 }
-
-/** Reads exports' properties as needed. */
-class Reader {
-public:
-  Reader(const Package &p, Schemas &schemas) : p_(p), schemas_(schemas) {}
-
-  Result<const std::vector<Property> *> props(ObjectIndex i)
-  {
-    if (i <= 0 || size_t(i) > p_.exports.size()) {
-      return Error("no export " + std::to_string(i));
-    }
-    auto it = read_.find(i);
-    if (it == read_.end()) {
-      UE3_TRY_ASSIGN(ExportProperties r, readExportProperties(p_, size_t(i) - 1, schemas_));
-      it = read_.emplace(i, std::move(r)).first;
-    }
-    return &it->second.props;
-  }
-
-  /** An export's binary, the bytes after its tagged list. */
-  Result<std::span<const uint8_t>> binary(ObjectIndex i)
-  {
-    UE3_TRY(props(i).status());
-    auto data = p_.exportData(size_t(i) - 1);
-    return data.subspan(read_.at(i).end);
-  }
-
-  std::string className(ObjectIndex i) const
-  {
-    return i > 0 ? p_.className(p_.exports[size_t(i) - 1].classIndex) : "";
-  }
-
-  /** The `PersistentLevel` Level export. */
-  Result<ObjectIndex> persistentLevel() const
-  {
-    ObjectIndex found = 0;
-    for (size_t i = 0; i < p_.exports.size(); i++) {
-      ObjectIndex at = ObjectIndex(i + 1);
-      if (className(at) == "Level" && p_.objectName(at) == "PersistentLevel") {
-        if (found) {
-          return Error("the package has two PersistentLevels");
-        }
-        found = at;
-      }
-    }
-    if (!found) {
-      return Error("the package has no PersistentLevel");
-    }
-    return found;
-  }
-
-  Result<std::vector<ObjectIndex>> actors()
-  {
-    UE3_TRY_ASSIGN(ObjectIndex level, persistentLevel());
-    UE3_TRY_ASSIGN(auto bin, binary(level));
-    UE3_TRY_ASSIGN(LevelActors la, readLevelActors(bin));
-    return la.actors;
-  }
-
-  /** An actor's tag, lower case, if it has one. */
-  std::optional<std::string> tag(ObjectIndex i)
-  {
-    auto p = props(i);
-    if (!p.ok()) {
-      return std::nullopt;
-    }
-    const Property *t = find(*p.value(), "Tag");
-    return t ? std::optional<std::string>(lower(p_.nameText(t->value.name))) : std::nullopt;
-  }
-
-  std::optional<std::array<float, 3>> location(ObjectIndex i)
-  {
-    auto p = props(i);
-    if (!p.ok()) {
-      return std::nullopt;
-    }
-    const Property *l = find(*p.value(), "location");
-    if (!l) {
-      return std::nullopt;
-    }
-    std::array<float, 3> out{};
-    const char *axes[] = {"X", "Y", "Z"};
-    for (size_t k = 0; k < 3; k++) {
-      const Property *m = find(l->value.props, axes[k]);
-      out[k] = m ? m->value.f : 0.f;
-    }
-    return out;
-  }
-
-  /** The placed BioStage on the `Stage` link of `spec`'s `startLike` start, or 0. */
-  ObjectIndex startStage(const ConversationSpec &spec)
-  {
-    ObjectIndex seq = 0;
-    for (size_t i = 0; i < p_.exports.size(); i++) {
-      ObjectIndex at = ObjectIndex(i + 1);
-      if (className(at) == "Sequence" && p_.objectName(at) == spec.sequence) {
-        seq = seq ? -1 : at;
-      }
-    }
-    auto sp = seq > 0 ? props(seq) : Result<const std::vector<Property> *>(Error("none"));
-    const Property *objects = sp.ok() ? find(*sp.value(), "SequenceObjects") : nullptr;
-    if (!objects) {
-      return 0;
-    }
-    for (const Value &o : objects->value.items) {
-      if (className(o.i) != "SFXSeqAct_StartConversation") {
-        continue;
-      }
-      auto op = props(o.i);
-      const Property *conv = op.ok() ? find(*op.value(), "Conv") : nullptr;
-      if (!conv || conv->value.i == 0 || p_.objectName(conv->value.i) != spec.startLike) {
-        continue;
-      }
-      const Property *vars = find(*op.value(), "VariableLinks");
-      for (const Value &link : vars ? vars->value.items : std::vector<Value>{}) {
-        const Property *desc = find(link.props, "LinkDesc");
-        const Property *linked = find(link.props, "LinkedVariables");
-        if (!desc || desc->value.str.text != "Stage" || !linked ||
-            linked->value.items.empty()) {
-          continue;
-        }
-        auto vp = props(linked->value.items[0].i);
-        const Property *obj = vp.ok() ? find(*vp.value(), "ObjValue") : nullptr;
-        if (obj && className(obj->value.i) == "BioStage" && location(obj->value.i)) {
-          return obj->value.i;
-        }
-      }
-    }
-    return 0;
-  }
-
-private:
-  const Package &p_;
-  Schemas &schemas_;
-  std::map<ObjectIndex, ExportProperties> read_;
-};
 
 } // namespace
 
 Result<std::vector<VoiceActor>> levelVoices(const GraphLevel &level, const Package &host,
                                             Schemas &schemas, const Probe &probe)
 {
-  Reader r(host, schemas);
+  ExportReader r(host, schemas);
   std::vector<VoiceActor> out;
   std::map<std::string, size_t> byTag;
   std::map<std::string, std::array<float, 3>> probed;
@@ -180,7 +52,7 @@ Result<std::vector<VoiceActor>> levelVoices(const GraphLevel &level, const Packa
       if (sp.binding != "voice") {
         continue;
       }
-      std::string key = lower(sp.tag);
+      std::string key = lowerAscii(sp.tag);
       if (p != probe.end()) {
         if (auto at = p->second.locations.find(sp.tag); at != p->second.locations.end()) {
           auto [it, added] = probed.emplace(key, at->second);
@@ -196,7 +68,7 @@ Result<std::vector<VoiceActor>> levelVoices(const GraphLevel &level, const Packa
       v.tag = sp.tag;
       v.name = sp.name;
       v.placed = "origin";
-      if (ObjectIndex stage = r.startStage(c)) {
+      if (ObjectIndex stage = startStage(r, c)) {
         std::array<float, 3> at = *r.location(stage);
         at[2] += kVoiceAboveStage;
         v.location = at;
@@ -228,7 +100,7 @@ Result<PackageEdits> writeVoiceActors(const std::vector<VoiceActor> &voices,
 {
   PackageBuilder b(host);
   kismet::KismetBuilder k(b, schemas);
-  Reader r(host, schemas);
+  ExportReader r(host, schemas);
   UE3_TRY_ASSIGN(ObjectIndex level, r.persistentLevel());
   UE3_TRY_ASSIGN(ObjectIndex poiClass, k.ensureClass("SFXPointOfInterest", "SFXGame"));
   UE3_TRY_ASSIGN(ObjectIndex moduleClass, k.ensureClass("SFXSimpleUseModule", "SFXGame"));
@@ -262,9 +134,10 @@ Result<PackageEdits> writeVoiceActors(const std::vector<VoiceActor> &voices,
 
     UE3_TRY_ASSIGN(std::vector<Property> * pp, b.properties(at, schemas));
     pp->push_back(prop("Modules", arrayValue({objectValue(mod)})));
-    pp->push_back(prop("location", structValue("Vector", {prop("X", floatValue(v.location[0])),
-                                                          prop("Y", floatValue(v.location[1])),
-                                                          prop("Z", floatValue(v.location[2]))})));
+    pp->push_back(prop("location",
+                       structValue("Vector", {prop("X", floatValue(v.location[0])),
+                                              prop("Y", floatValue(v.location[1])),
+                                              prop("Z", floatValue(v.location[2]))})));
     pp->push_back(prop("Tag", nameValue(b.nameRef(v.tag))));
     added.push_back(at);
   }
@@ -281,13 +154,13 @@ Result<std::vector<std::string>> checkVoiceActors(const std::vector<VoiceActor> 
   if (voices.empty()) {
     return problems;
   }
-  Reader r(level, schemas);
+  ExportReader r(level, schemas);
   UE3_TRY_ASSIGN(std::vector<ObjectIndex> actors, r.actors());
   for (const VoiceActor &v : voices) {
     std::string what = "voice " + v.tag;
     std::vector<ObjectIndex> found;
     for (ObjectIndex a : actors) {
-      if (a > 0 && r.tag(a) == lower(v.tag)) {
+      if (a > 0 && r.tag(a) == lowerAscii(v.tag)) {
         found.push_back(a);
       }
     }
@@ -330,7 +203,7 @@ Result<bool> levelChangedOnlyByVoices(const std::vector<VoiceActor> &voices,
                                       const Package &host, const Package &level,
                                       Schemas &schemas)
 {
-  Reader h(host, schemas), l(level, schemas);
+  ExportReader h(host, schemas), l(level, schemas);
   UE3_TRY_ASSIGN(ObjectIndex at, h.persistentLevel());
   UE3_TRY_ASSIGN(ObjectIndex at2, l.persistentLevel());
   if (at != at2) {
@@ -347,7 +220,7 @@ Result<bool> levelChangedOnlyByVoices(const std::vector<VoiceActor> &voices,
   }
   std::map<std::string, int> tags;
   for (const VoiceActor &v : voices) {
-    tags[lower(v.tag)] = 0;
+    tags[lowerAscii(v.tag)] = 0;
   }
   for (size_t k = n; k < after.actors.size(); k++) {
     ObjectIndex a = after.actors[k];

@@ -87,6 +87,7 @@ void testSpec()
 
   // Each of the builder's refusals.
   test_assert(readsWith("\"stage\": \"owner\"", "\"stage\": \"copy\""));
+  test_assert(readsWith("\"stage\": \"owner\"", "\"stage\": \"cameras\""));
   test_assert(!readsWith("\"stage\": \"owner\"", "\"stage\": \"all\""));
   test_assert(!readsWith("\"resRefId\"", "\"resRefID\""));
   test_assert(!readsWith("{\"id\": 2,", "{\"id\": 1,"));
