@@ -517,9 +517,7 @@ private:
     if (spec_.stage != "copy") {
       for (Value &l : varLinks.items) {
         const Property *d = find(l.props, "LinkDesc");
-        bool keep = d && (d->value.str.text == "Owner" ||
-                          (spec_.stage == "cameras" && d->value.str.text == "Stage"));
-        if (!keep) {
+        if (!d || d->value.str.text != "Owner") {
           set(l.props, "LinkedVariables", arrayValue({}));
         }
       }

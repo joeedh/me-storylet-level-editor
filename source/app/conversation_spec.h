@@ -118,8 +118,8 @@ struct ConversationSpec {
   std::string startLike;
   /**
    * What the start binds of `startLike`'s: "copy", all of its links; "owner", only
-   * `Owner`; "cameras", `Owner` and `Stage`, so the stage's cameras work but no actor is
-   * walked to a node (`docs/plans/2026-11-30-voice-camera.md`).
+   * `Owner`. Binding `Stage` walks the player to a mark even with no node bound, so
+   * there is no mode for the stage alone (`docs/plans/2026-11-30-voice-camera.md`).
    */
   std::string stage = "copy";
   int32_t conditional = 0;

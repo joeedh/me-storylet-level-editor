@@ -200,8 +200,8 @@ Status checkConversationSpec(const ConversationSpec &s)
       }
     }
   }
-  if (s.stage != "copy" && s.stage != "owner" && s.stage != "cameras") {
-    return Error("stage must be copy, owner or cameras");
+  if (s.stage != "copy" && s.stage != "owner") {
+    return Error("stage must be copy or owner");
   }
   if (s.beforeStart == (s.after.has_value() || s.afterOutput.has_value())) {
     return Error("give either after and afterOutput, or beforeStart");

@@ -1,7 +1,9 @@
 # A default camera for voice lines
 
 **Status:** planned 2026-11-30, pressure-tested and revised the same day (see "Review").
-Steps 1 to 3 done; the test graph builds and passes every check, waiting to be played.
+Steps 1 to 4 done and played. The cameras work with `stage: copy`. `stage: cameras`
+walked Shepard anyway, to a mark vanilla's shots don't expect, and was removed (see
+"Progress").
 
 ## Goal
 
@@ -102,12 +104,12 @@ and other languages: 1,490 starts. Inferred claims are marked.
   class default (2) when that start does, so it matches the links it copies, as on every
   vanilla start. It was always 4. Of the study's builds, only Legion's level changes:
   its starts have two node links and no `m_nbNodes`.
-- **A new stage mode, `cameras`:** binds `Owner` and `Stage` only, as 45 vanilla starts
-  do, so that, if the inference holds, Shepard isn't walked and stage cameras still work.
-  The camera uses the nodes of `startLike`'s start, as above. The study agreed, and named
-  it: `stage` read badly beside `copy` and `owner`.
+- **A new stage mode, `cameras`** (withdrawn after the play test): it bound `Owner` and
+  `Stage` only, as 45 vanilla starts do, so that Shepard wouldn't be walked. The study
+  agreed, and named it. In game Shepard was walked anyway, to a mark vanilla's shots
+  don't expect, so the mode was removed; conversations with voice lines use `copy`.
 - **`stage: owner`:** no camera, reason `no stage bound`. Voice lines keep the starfield
-  there, until the study moves those conversations to `cameras`.
+  there, until the study moves those conversations to `copy`.
 - **The checks:**
     - The start binds what its mode binds of `startLike`'s links, and has its
       `m_nbNodes`.
@@ -119,7 +121,8 @@ and other languages: 1,490 starts. Inferred claims are marked.
 ## The in-game test
 
 `tests/graphs/tali-camera.json` and its probe, on `Save_0038`: Tali's conversation with
-`stage: cameras`. Each line but the last is followed by a Shepard line, untracked.
+`stage: cameras`, then again with `copy`. Each line but the last is followed by a
+Shepard line, untracked.
 
 1. **Tali,** a control. Is Shepard left where he stands?
 2. **A voice to Shepard:** `cam2_1_0`, from vanilla (5 of Shepard's replies). What does
@@ -159,12 +162,45 @@ and other languages: 1,490 starts. Inferred claims are marked.
       `cam3_0_4` for the one to Tali.
 - **Step 3,** 2026-11-30: `stage: cameras` in the spec check, the writer and the check.
 - **Step 4:** `tali-camera.json` builds with every check passing, undo and redo exact;
-  in `le3_graphs_check`.
+  in `le3_graphs_check`. Committed `eba9393`, installed as `talicam` and played,
+  2026-11-30:
+    1. Tali: Shepard walked to stand beside Tali at the console. **Binding `Stage`
+       alone walks the player**, so the inference behind `cameras` is wrong.
+    2. The voice to Shepard: Shepard's reply after it framed Shepard.
+    3. The voice to Tali, `cam3_0_4`: an over-the-shoulder shot from behind both,
+       framing Shepard, not Tali.
+    4. Tali on `cam3_0_4`: the same shot as line 3. The POI speaker isn't the cause; the
+       camera frames whoever stands on node 3's side, and Shepard now stands there
+       (inferred: unbound, he takes a mark among the stacked Node1 to Node3, not
+       Node4, where vanilla's shots expect him).
+    5. The floor-height voice: the same shot, but both characters tilt their heads down
+       toward it, and Shepard keeps the tilt through his reply. **Listeners look at the
+       voice's actor**, so it belongs at head height; at 200 units above the stage
+       (line 3) nobody looked up or down noticeably. Height adjustment changed nothing.
+    6. Tali, untracked: the dramatic shot with the pipes and the drive core's glow,
+       chosen by the game. At the end Shepard was left at the drive core console.
+- **The same test with `stage: copy`,** 2026-11-30: the same cameras chosen, every check
+  passing (level `fa565e2d9e0409d5`), installed as `talicam` and played:
+    1. Tali: a tight shot of Tali. Shepard went to the same spot wherever the
+       conversation was started, not to Tali's console (Node4's mark, inferred).
+    2. The voice to Shepard, `cam2_1_0`: a wide shot. In his reply, Shepard looks off to
+       the left, presumably at the voice's actor.
+    3. The voice to Tali, `cam3_0_4`: Tali framed tightly, over Shepard's shoulder, his
+       back and head in shot: the shot vanilla uses. Shepard again looks left in his
+       reply.
+    4. Tali on `cam3_0_4`: the same shot. Shepard looks at her, and faces forward in his
+       reply.
+    5. The floor-height voice: the same framing, with both looking at the floor.
+    6. Tali: a close-up of her head, chosen by the game. The conversation ends with
+       Shepard at the drive core, alone.
+    - `stage: cameras` was removed, and `tali-camera.json` now uses `copy`.
 
 ## Open questions
 
-- Whether `Stage` alone walks anyone, and where Tali stands if not.
-- How height adjustment and look-at treat a POI speaker.
+- Answered in game: `Stage` alone walks the player; listeners look at a POI speaker;
+  height adjustment showed no effect.
+- Where a voice's actor should stand: listeners turn to look at it, so a voice above
+  the stage's centre draws Shepard's eyes off to one side.
 - A voice shared by two conversations on different stages has one POI, above the first
   one's stage. The listener looks toward it.
 - Starts with no stage (815): no camera, and the voice sits at the origin.

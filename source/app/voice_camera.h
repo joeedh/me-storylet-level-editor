@@ -79,9 +79,9 @@ struct VoiceCamera {
  *    owner's (the variable on `Owner`, or one finding the same tag), and a speaker's (a
  *    variable finding its tag);
  *  - vanilla's shots: `startLike`'s conversation in the template, each non-ambient line's
- *    `BioSeqEvt_ConvNode` in the host, and the first camera of the switch tracks on its
- *    `InterpData`. Shepard's replies are the player's lines, entries the owner speaks the
- *    owner's.
+ *    `BioSeqEvt_ConvNode` in the template, else the host, and the first camera of the
+ *    switch tracks on its `InterpData`. Shepard's replies are the player's lines, entries
+ *    the owner speaks the owner's.
  * A line with no camera has a reason: "no stage bound", "no stage in the level", "no
  * cameras", or `chooseCamera`'s.
  */
