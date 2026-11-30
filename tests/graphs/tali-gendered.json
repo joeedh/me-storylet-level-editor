@@ -1,0 +1,262 @@
+{
+ "version": 2,
+ "levels": [
+  {
+   "level": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc",
+   "conversations": [
+    {
+     "game": "le3",
+     "package": "taligender_D",
+     "name": "taligender_dlg",
+     "resRefId": 90014,
+     "host": {
+      "level": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc",
+      "template": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering_LOC_INT.pcc",
+      "conversation": "norhen_tali_relationship2_d_D.norhen_tali_relationship2_d_dlg",
+      "sequence": "Tali",
+      "after": 847,
+      "afterOutput": "False",
+      "beforeStart": false,
+      "startLike": "norhen_tali_relationship2_d_dlg",
+      "stage": "owner"
+     },
+     "conditional": 9004,
+     "played": 30057,
+     "diagnostics": null,
+     "speakers": [
+      {
+       "tag": "nor_adams",
+       "binding": "existing"
+      },
+      {
+       "tag": "radio_edi",
+       "binding": "existing"
+      }
+     ],
+     "starts": [
+      0
+     ],
+     "silent": 61250199,
+     "entries": [
+      {
+       "id": 9002021,
+       "speaker": -1,
+       "listener": -2,
+       "text": 134217731,
+       "seconds": 3,
+       "skippable": true,
+       "check": null,
+       "sets": 30024,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 0,
+         "paraphrase": 61250199,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        }
+       ]
+      },
+      {
+       "id": 9002022,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250141,
+       "seconds": 5,
+       "skippable": true,
+       "check": null,
+       "sets": 30026,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 1,
+         "paraphrase": 61250199,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        }
+       ]
+      },
+      {
+       "id": 9002023,
+       "speaker": 0,
+       "listener": -2,
+       "text": 61250143,
+       "seconds": 5,
+       "skippable": true,
+       "check": null,
+       "sets": 30028,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 2,
+         "paraphrase": 61250199,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        }
+       ]
+      },
+      {
+       "id": 9002024,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250145,
+       "seconds": 5,
+       "skippable": true,
+       "check": null,
+       "sets": 30030,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 3,
+         "paraphrase": 61250199,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        }
+       ]
+      },
+      {
+       "id": 9002025,
+       "speaker": 1,
+       "listener": -2,
+       "text": 61250147,
+       "seconds": 4,
+       "skippable": true,
+       "check": null,
+       "sets": 30032,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 4,
+         "paraphrase": 61250199,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        }
+       ]
+      },
+      {
+       "id": 9002026,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250149,
+       "seconds": 5,
+       "skippable": true,
+       "check": null,
+       "sets": 30034,
+       "transition": null,
+       "replies": []
+      }
+     ],
+     "replies": [
+      {
+       "id": 9002121,
+       "type": "REPLY_STANDARD",
+       "text": 61250140,
+       "seconds": 4,
+       "check": null,
+       "sets": 30025,
+       "transition": null,
+       "entries": [
+        1
+       ]
+      },
+      {
+       "id": 9002122,
+       "type": "REPLY_STANDARD",
+       "text": 61250142,
+       "seconds": 4,
+       "check": null,
+       "sets": 30027,
+       "transition": null,
+       "entries": [
+        2
+       ]
+      },
+      {
+       "id": 9002123,
+       "type": "REPLY_STANDARD",
+       "text": 61250144,
+       "seconds": 3,
+       "check": null,
+       "sets": 30029,
+       "transition": null,
+       "entries": [
+        3
+       ]
+      },
+      {
+       "id": 9002124,
+       "type": "REPLY_STANDARD",
+       "text": 61250146,
+       "seconds": 3,
+       "check": null,
+       "sets": 30031,
+       "transition": null,
+       "entries": [
+        4
+       ]
+      },
+      {
+       "id": 9002125,
+       "type": "REPLY_STANDARD",
+       "text": 61250148,
+       "seconds": 3,
+       "check": null,
+       "sets": 30033,
+       "transition": null,
+       "entries": [
+        5
+       ]
+      }
+     ],
+     "strings": [
+      {
+       "id": 61250140,
+       "text": "Shepard, after the control line.",
+       "female": null
+      },
+      {
+       "id": 61250141,
+       "text": "Gender test, line 1: Tali, to a male Shepard.",
+       "female": "Gender test, line 1: Tali, to a female Shepard."
+      },
+      {
+       "id": 61250142,
+       "text": "Male Shepard, after line 1.",
+       "female": "Female Shepard, after line 1."
+      },
+      {
+       "id": 61250143,
+       "text": "Line 2: Adams, the same for either Shepard.",
+       "female": null
+      },
+      {
+       "id": 61250144,
+       "text": "Shepard, after line 2.",
+       "female": null
+      },
+      {
+       "id": 61250145,
+       "text": "Line 3: caf\u00e9, a non-breaking space [\u00a0] and a dash \u2014.",
+       "female": null
+      },
+      {
+       "id": 61250146,
+       "text": "Shepard, after line 3.",
+       "female": null
+      },
+      {
+       "id": 61250147,
+       "text": "Line 4: EDI, to a male Shepard.",
+       "female": "Line 4: EDI, to a female Shepard."
+      },
+      {
+       "id": 61250148,
+       "text": "Shepard, after line 4.",
+       "female": null
+      },
+      {
+       "id": 61250149,
+       "text": "Line 5: Tali, the same for either Shepard. The end.",
+       "female": null
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -45,5 +45,7 @@ int offsets(const Args &args);
 int replay(const Args &args);
 int reserialise(const Args &args);
 int resave(const Args &args);
+int resaveTlk(const Args &args);
+int writeStrings(const Args &args);
 
 } // namespace melevel::cli

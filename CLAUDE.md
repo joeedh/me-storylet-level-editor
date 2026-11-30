@@ -53,9 +53,11 @@ It owns writing mods (the user's decisions, 2026-11-24 and 2026-11-25):
 
 Until each writer exists, `me-gamedata-export`'s builders do that job.
 
-- **Current plan:** `docs/plans/2026-11-26-skippable-lines.md`: unvoiced lines the
-  player can skip that still end by themselves, found by an in-game probe (the user's
-  request, 2026-11-26).
+- **Current plan:** `docs/plans/2026-11-29-tlk-writer.md`: melevel writes a mod's TLKs,
+  with male and female text (the user's request, 2026-11-29).
+- **Done:** `docs/plans/2026-11-26-speakers.md` (speakers besides the owner) and
+  `docs/plans/2026-11-26-skippable-lines.md` (unvoiced lines the player can skip that
+  still end by themselves), both played in game.
 - **Done:** `docs/plans/2026-11-26-conversation-graph-features.md`: checks on nodes,
   several starts, silent nodes and several conversations per level, all played in game.
 - **Done:** `docs/plans/2026-11-25-conversation-round-trip.md`, milestone 1: an LE3
@@ -85,6 +87,8 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
       each have an exact inverse. `package_diff.h` finds the edits between a package and
       one built from it; `package_builder.h` builds additions as values on a copy of a
       host and writes them into such edits. `values.h` makes property values by hand.
+      `tlk.h` reads and writes talk files (`.tlk`), keeping their content, not their
+      bytes.
     - `level/`: `editor.h`'s `PackageEditor` runs those edits as coredcc commands, each
       holding only its delta, in a linear history. The package isn't a coredcc block:
       commands hold a pointer to it and run with `runInstance`, so no Library is needed.
@@ -98,8 +102,9 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
       (`conversation_spec.h`, the study's `conversation-spec.json`), the study's
       conversation graph (`conversation_graph.h`, `conversation-graph.json`, which adds
       checks, several starts and silent nodes), its checks (`conversation_check.h`),
-      probes of node settings the graph lacks (`conversation_probe.h`), and a small JSON
-      reader with a field reader (`json_fields.h`).
+      probes of node settings the graph lacks (`conversation_probe.h`), a mod's strings
+      in its eight TLKs (`mod_strings.h`), and a small JSON reader with a field reader
+      (`json_fields.h`).
     - `cli/`: `melevel`. Every command prints one JSON document; errors are
       `{"error": {"message": ...}}` with exit code 1. `--out <file>` writes the result
       to a file instead. `dump` uses the keys of `me-gamedata-export`'s dump. `offsets`
@@ -112,7 +117,9 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
       `add-conversation` builds a spec's conversation into a copy of its host and checks
       it; `--like` compares it with add-conversation's level. `build-conversations`
       builds a conversation graph, each level once with all of its conversations, and
-      `--probe` adds a probe's settings. Commands that write a package refuse a
+      `--probe` adds a probe's settings. `resave-tlk` writes a talk file back and
+      checks it; `write-strings` writes a graph's strings into a mod's TLKs, all eight
+      checked in memory before any is written. Commands that write a package refuse a
       path inside a game install (`cli/load.h`).
 - `extern/coredcc/`: coredcc as a submodule, pinned to a commit. Its own submodule is
   litestl. Clone with `--recursive`, or run `git submodule update --init --recursive`.
@@ -124,15 +131,17 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
 - Our targets build with `/W4 /WX`.
 - **Tests that read game files** (`le3_reader_matches_lec`, `le3_offsets_match_lec`,
   `le3_resave_round_trip`, `le3_properties_reserialise`, `le3_edits_replay`,
-  `le3_conversation_matches_builder`, `le3_graphs_check`) are registered only when
-  `MELEVEL_LE3_DIR` (a CMake cache variable, or the environment at configure time) names
-  the LE3 game folder and `build/dumps/` holds the exporter's dumps of the packages in
-  `tests/le3_packages.json`. `tools/compare_dumps.py`, `tools/compare_offsets.py`,
-  `tools/check_resave.py`, `tools/check_properties.py`, `tools/check_replay.py` and
-  `tools/check_conversation.py` and `tools/check_graphs.py` run them. The conversation
-  and graph tests also need each case's spec copied into `build/baselines/<case>/`, and
-  for the specs in `tests/conversations/`, add-conversation's level of each in
-  `build/baselines/<case>/run1/`. Tests that need a
+  `le3_conversation_matches_builder`, `le3_graphs_check`, `le3_tlk_round_trip`) are
+  registered only when `MELEVEL_LE3_DIR` (a CMake cache variable, or the environment at
+  configure time) names the LE3 game folder and `build/dumps/` holds the exporter's dumps
+  of the packages in `tests/le3_packages.json`. `tools/compare_dumps.py`,
+  `tools/compare_offsets.py`, `tools/check_resave.py`, `tools/check_properties.py`,
+  `tools/check_replay.py`, `tools/check_conversation.py`, `tools/check_graphs.py` and
+  `tools/check_tlk.py` run them; `tools/tlk_dump.py` is a TLK reader sharing no code with
+  melevel's. The TLK test needs the kits' TLKs and `Mount.dlc` copied into
+  `build/baselines/tlk/<mod>/`. The conversation and graph tests also need each case's
+  spec copied into `build/baselines/<case>/`, and for the specs in `tests/conversations/`,
+  add-conversation's level of each in `build/baselines/<case>/run1/`. Tests that need a
   package without the game use `tests/hand_made_package.h`.
 
 ### Build and test

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <climits>
 
 namespace melevel::app {
 
@@ -77,7 +78,7 @@ Result<Probe> readProbe(std::string_view json)
     }
     Fields cf(nodes, "the probe's " + name);
     UE3_TRY(cf.checkObject());
-    UE3_TRY(cf.only({"nodes", "faceSetsFrom"}));
+    UE3_TRY(cf.only({"nodes", "faceSetsFrom", "externalText"}));
     ConversationProbe &c = out[name];
     if (const Json *from = cf.get("faceSetsFrom")) {
       if (from->kind() != Json::Kind::Object) {
@@ -89,6 +90,18 @@ Result<Probe> readProbe(std::string_view json)
           return Error(cf.name() + "'s faceSetsFrom gives " + tag + " no tag");
         }
         c.faceSetsFrom[tag] = *t;
+      }
+    }
+    if (const Json *ext = cf.get("externalText")) {
+      if (ext->kind() != Json::Kind::Array) {
+        return Error(cf.name() + "'s externalText isn't a list");
+      }
+      for (const Json &item : ext->items()) {
+        auto n = item.integer();
+        if (!n || *n <= 0 || *n > INT32_MAX) {
+          return Error(cf.name() + "'s externalText holds something other than a string id");
+        }
+        c.externalText.insert(int32_t(*n));
       }
     }
     const Json *nodeList = cf.get("nodes");
@@ -133,6 +146,14 @@ Status checkProbe(const Probe &probe, const std::vector<GraphLevel> &levels)
                      ", which isn't a speaker");
       }
     }
+    for (int32_t id : conv.externalText) {
+      bool own = std::any_of(spec->strings.begin(), spec->strings.end(),
+                             [&](const StringSpec &str) { return str.id == id; });
+      if (own) {
+        return Error("the probe's " + name + " gives " + std::to_string(id) +
+                     " as external text, but the graph has a string for it");
+      }
+    }
     for (const auto &[id, node] : conv.nodes) {
       std::string what = name + " node " + std::to_string(id);
       const EntrySpec *entry = nullptr;
@@ -173,6 +194,15 @@ const NodeProbe &probeOf(const ConversationProbe *probe, int32_t node)
   }
   auto it = probe->nodes.find(node);
   return it == probe->nodes.end() ? plain : it->second;
+}
+
+std::set<int32_t> externalText(const Probe &probe)
+{
+  std::set<int32_t> out;
+  for (const auto &[name, conv] : probe) {
+    out.insert(conv.externalText.begin(), conv.externalText.end());
+  }
+  return out;
 }
 
 std::string faceSetTag(const ConversationProbe *probe, const std::string &tag)

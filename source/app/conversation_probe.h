@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -18,8 +19,10 @@
  *
  * The file is `{"version": 2, "conversations": {"<package>.<name>": {...}}}`, keyed by
  * conversation because node ids repeat across conversations. A conversation's probe has
- * `nodes`, by node id, and `faceSetsFrom`, which gives a speaker another tag's face sets
- * (for a tag no face set is named after). A node's settings:
+ * `nodes`, by node id; `faceSetsFrom`, which gives a speaker another tag's face sets (for
+ * a tag no face set is named after); and `externalText`, string ids its nodes may show
+ * that the graph has no string for, because another TLK holds them (vanilla's
+ * "Male"/"Female", 134217731, as a gender control). A node's settings:
  *
  *  - `nonTextLine` (entries): the entry's `bNonTextLine`, in place of the writer's rule
  *    (`entryNonTextLine`);
@@ -46,6 +49,8 @@ struct ConversationProbe {
   std::map<int32_t, NodeProbe> nodes;
   /** Speakers' tags, each with the tag whose face sets it takes. */
   std::map<std::string, std::string> faceSetsFrom;
+  /** String ids from another TLK, which the graph needn't hold. */
+  std::set<int32_t> externalText;
 };
 
 /** The tag whose face sets speaker `tag` takes: its own unless the probe says. */
@@ -53,6 +58,9 @@ std::string faceSetTag(const ConversationProbe *probe, const std::string &tag);
 
 /** Each probed conversation, by `<package>.<name>`. */
 using Probe = std::map<std::string, ConversationProbe>;
+
+/** Every conversation's `externalText`, for the graph reader. */
+std::set<int32_t> externalText(const Probe &probe);
 
 /** Reads a probe file. Unknown keys are refused. */
 ue3::Result<Probe> readProbe(std::string_view json);

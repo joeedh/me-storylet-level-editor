@@ -139,6 +139,9 @@ Result<BuiltLevel> buildLevel(const Args &args, const app::GraphLevel &graph,
     for (const auto &[tag, from] : (probed ? *probed : plain).faceSetsFrom) {
       c.probed.push_back("speaker " + tag + ": faceSetsFrom=" + from);
     }
+    for (int32_t id : (probed ? *probed : plain).externalText) {
+      c.probed.push_back("string " + std::to_string(id) + ": external");
+    }
     auto written = app::writeConversation(spec, work, t->second.package, schemas, probed);
     if (!written.ok()) {
       return Error(written.error().message()).within("building " + c.name);
@@ -225,15 +228,9 @@ int buildConversations(const Args &args)
   if (!text.ok()) {
     return printError(text.error().message());
   }
-  const std::vector<uint8_t> &t = text.value();
-  auto graph = app::readConversationGraph(
-      std::string_view(reinterpret_cast<const char *>(t.data()), t.size()));
-  if (!graph.ok()) {
-    return printError(Error(graph.error().message()).within(args.positional[0]).message());
-  }
-
   app::Probe probe;
-  if (std::optional<std::string> probeArg = args.option("probe")) {
+  std::optional<std::string> probeArg = args.option("probe");
+  if (probeArg) {
     auto probeText = readFile(argPath(*probeArg));
     if (!probeText.ok()) {
       return printError(probeText.error().message());
@@ -245,6 +242,16 @@ int buildConversations(const Args &args)
       return printError(Error(read.error().message()).within(*probeArg).message());
     }
     probe = std::move(read).value();
+  }
+  // The probe first, since its external text ids are ones the graph needn't hold.
+  const std::vector<uint8_t> &t = text.value();
+  auto graph = app::readConversationGraph(
+      std::string_view(reinterpret_cast<const char *>(t.data()), t.size()),
+      app::externalText(probe));
+  if (!graph.ok()) {
+    return printError(Error(graph.error().message()).within(args.positional[0]).message());
+  }
+  if (probeArg) {
     if (ue3::Status st = app::checkProbe(probe, graph.value()); !st.ok()) {
       return printError(Error(st.error().message()).within(*probeArg).message());
     }

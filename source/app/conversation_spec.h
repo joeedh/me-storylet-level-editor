@@ -90,6 +90,14 @@ struct FaceSets {
   std::string nonSpeaker;
 };
 
+/** A string the conversation's nodes show, for the mod's TLKs; the graph's only. */
+struct StringSpec {
+  int32_t id = 0;
+  std::string text;
+  /** The text for a female Shepard, when it differs. */
+  std::optional<std::string> female;
+};
+
 struct ConversationSpec {
   std::string level;
   std::string templatePackage;
@@ -112,6 +120,7 @@ struct ConversationSpec {
   /** A string id no TLK holds, for silent nodes and no-wheel paraphrases. */
   std::optional<int32_t> silent;
   std::vector<SpeakerSpec> speakers;
+  std::vector<StringSpec> strings;
   std::vector<EntrySpec> entries;
   std::vector<ReplySpec> replies;
   std::optional<Diagnostics> diagnostics;

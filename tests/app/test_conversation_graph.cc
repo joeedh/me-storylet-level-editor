@@ -11,6 +11,7 @@ test_init;
 
 using melevel::app::ConversationSpec;
 using melevel::app::NodeCheck;
+using melevel::app::StringSpec;
 using melevel::app::readConversationGraph;
 
 namespace {
@@ -127,8 +128,6 @@ void testRefusals()
                          "{\"id\": 13, \"text\": \"d\", \"female\": null}, "
                          "{\"id\": 99, \"text\": \"e\", \"female\": null}"));
   test_assert(!readsWith("{\"id\": 13, \"text\": \"d\", \"female\": null}",
-                         "{\"id\": 13, \"text\": \"d\", \"female\": \"e\"}"));
-  test_assert(!readsWith("{\"id\": 13, \"text\": \"d\", \"female\": null}",
                          "{\"id\": 12, \"text\": \"d\", \"female\": null}"));
   // Levels.
   test_assert(!readsWith("\"host\": {\"level\": \"L.pcc\"", "\"host\": {\"level\": \"M.pcc\""));
@@ -233,6 +232,39 @@ void testStartSpeakers()
 
 /** Two copies of the conversation in one level: they must differ in package, resource id
  *  and conditional. */
+void testStrings()
+{
+  const std::string d = "{\"id\": 13, \"text\": \"d\", \"female\": null}";
+  auto with = [&](const std::string &str) { return readsWith(d, str); };
+  // Kept, with a female text.
+  {
+    std::string text = kGraph;
+    text.replace(text.find(d), d.size(),
+                 "{\"id\": 13, \"text\": \"d\", \"female\": \"Caf\\u00e9\"}");
+    auto graph = readConversationGraph(text);
+    test_assert(graph.ok());
+    if (graph.ok()) {
+      const std::vector<StringSpec> &strs = graph.value()[0].conversations[0].strings;
+      test_assert(strs.size() == 4 && strs[3].id == 13 && strs[3].text == "d" &&
+                  strs[3].female == std::string("Caf\xc3\xa9") && strs[0].text == "a" &&
+                  !strs[0].female);
+    }
+  }
+  test_assert(!with("{\"id\": 13, \"text\": \"d\", \"female\": \"\"}"));  // empty
+  test_assert(!with("{\"id\": 13, \"text\": \"d\", \"female\": \"d\"}")); // the same
+  test_assert(!with("{\"id\": 13, \"text\": \"d\\r\\n\", \"female\": null}"));
+  test_assert(!with("{\"id\": 13, \"text\": \"d\", \"female\": \"e\\r\"}"));
+  test_assert(with("{\"id\": 13, \"text\": \"d\\ne\", \"female\": null}"));
+  test_assert(!with(d + ", {\"id\": 134217728, \"text\": \"x\", \"female\": null}"));
+  test_assert(with(d + ", {\"id\": 134217727, \"text\": \"x\", \"female\": null}"));
+  // An id from another TLK needs no string, but only when named as external.
+  const std::string text10 = "\"text\": 10, ";
+  std::string text = kGraph;
+  text.replace(text.find(text10), text10.size(), "\"text\": 134217731, ");
+  test_assert(!readConversationGraph(text).ok());
+  test_assert(readConversationGraph(text, {134217731}).ok());
+}
+
 void testTwoInALevel()
 {
   std::string text = kGraph;
@@ -255,6 +287,18 @@ void testTwoInALevel()
   test_assert(!with(changed(other, "\"n_D\"", "\"m_D\"")));
   test_assert(!with(changed(other, "\"resRefId\": 2", "\"resRefId\": 1")));
   test_assert(!with(changed(other, "\"conditional\": 8", "\"conditional\": 9")));
+  // One set of TLKs: an id has one string across the graph, and no silent id is another
+  // conversation's string.
+  test_assert(!with(changed(other, "{\"id\": 13, \"text\": \"d\"",
+                            "{\"id\": 13, \"text\": \"D\"")));
+  test_assert(!with(changed(other, "{\"id\": 13, \"text\": \"d\", \"female\": null",
+                            "{\"id\": 13, \"text\": \"d\", \"female\": \"e\"")));
+  std::string silent = changed(changed(changed(other, "\"silent\": 99", "\"silent\": 98"),
+                                       "\"paraphrase\": 99", "\"paraphrase\": 98"),
+                               "\"paraphrase\": 99", "\"paraphrase\": 98");
+  test_assert(with(silent));
+  test_assert(!with(changed(silent, "{\"id\": 13,", "{\"id\": 99, \"text\": \"x\", "
+                                                      "\"female\": null}, {\"id\": 13,")));
 }
 
 } // namespace
@@ -265,6 +309,7 @@ int main()
   testRefusals();
   testSpeakers();
   testStartSpeakers();
+  testStrings();
   testTwoInALevel();
   return test_end();
 }

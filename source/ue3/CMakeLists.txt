@@ -18,6 +18,7 @@ melevel_library(ue3
     schema.cc
     sha256.cc
     text.cc
+    tlk.cc
     values.cc
     writer.cc
 )

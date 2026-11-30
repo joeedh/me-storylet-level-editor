@@ -79,8 +79,10 @@ def main():
                 for name, conv in want.items():
                     listed = {p.split(":")[0] for p in got.get(name, [])}
                     if listed != ({f"node {n}" for n, s in conv.get("nodes", {}).items() if s} |
-                                  {f"speaker {t}" for t in conv.get("faceSetsFrom", {})}):
-                        problems.append(f"{name}: the output doesn't list the probe's nodes")
+                                  {f"speaker {t}" for t in conv.get("faceSetsFrom", {})} |
+                                  {f"string {i}" for i in conv.get("externalText", [])}):
+                        problems.append(f"{name}: the output doesn't list the probe's "
+                                        "settings")
         if not problems and "sameAsSpec" in case:
             spec = run(args, "add-conversation", expand(case["sameAsSpec"]), out + "-spec")
             if "error" in spec:

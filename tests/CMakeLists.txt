@@ -2,6 +2,7 @@ melevel_test(test_ue3_result SOURCES ue3/test_result.cc DEPS ue3)
 melevel_test(test_ue3_reader SOURCES ue3/test_reader.cc DEPS ue3)
 melevel_test(test_ue3_writer SOURCES ue3/test_writer.cc DEPS ue3)
 melevel_test(test_ue3_property_writer SOURCES ue3/test_property_writer.cc DEPS ue3)
+melevel_test(test_ue3_tlk SOURCES ue3/test_tlk.cc DEPS ue3)
 melevel_test(test_level_editor SOURCES level/test_editor.cc DEPS level)
 melevel_test(test_app_conversation_spec SOURCES app/test_conversation_spec.cc DEPS app)
 melevel_test(test_app_conversation_graph SOURCES app/test_conversation_graph.cc DEPS app)
@@ -60,6 +61,11 @@ if(MELEVEL_LE3_DIR AND EXISTS "${MELEVEL_LE3_DIR}/BioGame" AND EXISTS "${MELEVEL
       --melevel $<TARGET_FILE:melevel> --game "${MELEVEL_LE3_DIR}"
       --build "${PROJECT_SOURCE_DIR}/build"
       --scratch "${CMAKE_CURRENT_BINARY_DIR}/le3_replay/$<CONFIG>")
+  add_test(NAME le3_tlk_round_trip
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_tlk.py"
+      --melevel $<TARGET_FILE:melevel> --game "${MELEVEL_LE3_DIR}"
+      --build "${PROJECT_SOURCE_DIR}/build"
+      --scratch "${CMAKE_CURRENT_BINARY_DIR}/le3_tlk/$<CONFIG>")
 else()
   message(STATUS "melevel: no game-file tests (set MELEVEL_LE3_DIR, and have the dumps in "
                  "${MELEVEL_DUMPS})")

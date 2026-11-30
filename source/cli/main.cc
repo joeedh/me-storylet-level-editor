@@ -50,6 +50,8 @@ constexpr Command kCommands[] = {
     {"replay", replay},
     {"reserialise", reserialise},
     {"resave", resave},
+    {"resave-tlk", resaveTlk},
+    {"write-strings", writeStrings},
 };
 
 /** Options that take no value. */

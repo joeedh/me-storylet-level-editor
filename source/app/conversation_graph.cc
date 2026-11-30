@@ -2,6 +2,8 @@
 
 #include "app/json_fields.h"
 
+#include "ue3/tlk.h"
+
 #include <map>
 #include <set>
 
@@ -126,7 +128,11 @@ Status readReply(const Json &j, const std::string &where, ReplySpec &r)
 }
 
 /** Every string the conversation uses is in its list, and the silent id isn't. */
-Status checkStrings(const Fields &f, const ConversationSpec &s, const std::string &where)
+/** String ids at or above this show as `$<id>` in game (study `modding.md`). */
+constexpr int32_t kStringIdLimit = 1 << 27;
+
+Status checkStrings(const Fields &f, ConversationSpec &s, const std::string &where,
+                    const std::set<int32_t> &externalText)
 {
   const Json *v = nullptr;
   UE3_TRY(list(f, "strings", v));
@@ -135,19 +141,32 @@ Status checkStrings(const Fields &f, const ConversationSpec &s, const std::strin
     Fields sf(v->items()[i], where + " string " + std::to_string(i));
     UE3_TRY(sf.checkObject());
     UE3_TRY(sf.exactly({"id", "text", "female"}));
-    int32_t id = 0;
-    std::string text;
-    UE3_TRY(sf.int32("id", id));
-    UE3_TRY(sf.string("text", text));
-    if (id <= 0 || !ids.insert(id).second) {
-      return Error(sf.name() + ": ids must be positive and given once");
+    StringSpec str;
+    UE3_TRY(sf.int32("id", str.id));
+    UE3_TRY(sf.string("text", str.text));
+    if (str.id <= 0 || str.id >= kStringIdLimit || !ids.insert(str.id).second) {
+      return Error(sf.name() + ": ids must be positive, below 2^27, and given once");
     }
     if (!sf.isNull("female")) {
-      return Error(sf.name() + " is gendered, which can't be built until a TLK writer exists");
+      std::string female;
+      UE3_TRY(sf.string("female", female));
+      if (female.empty() || female == str.text) {
+        return Error(sf.name() + ": a female text must be non-empty and differ from the "
+                                 "male one");
+      }
+      str.female = std::move(female);
     }
+    for (const std::string *t : {&str.text, str.female ? &*str.female : nullptr}) {
+      if (t) {
+        if (auto u = ue3::tlkText(*t); !u.ok()) {
+          return Error(u.error().message()).within(sf.name());
+        }
+      }
+    }
+    s.strings.push_back(std::move(str));
   }
   auto need = [&](int32_t id, const std::string &what) -> Status {
-    if (!ids.count(id)) {
+    if (!ids.count(id) && !externalText.count(id)) {
       return Error(where + ": " + what + " " + std::to_string(id) + " has no string");
     }
     return Status();
@@ -174,7 +193,8 @@ Status checkStrings(const Fields &f, const ConversationSpec &s, const std::strin
   return Status();
 }
 
-Result<ConversationSpec> readConversation(const Json &j, const std::string &where)
+Result<ConversationSpec> readConversation(const Json &j, const std::string &where,
+                                          const std::set<int32_t> &externalText)
 {
   Fields f(j, where);
   UE3_TRY(f.checkObject());
@@ -272,13 +292,14 @@ Result<ConversationSpec> readConversation(const Json &j, const std::string &wher
   if (Status st = checkConversationSpec(s); !st.ok()) {
     return Error(st.error().message()).within(where);
   }
-  UE3_TRY(checkStrings(f, s, where));
+  UE3_TRY(checkStrings(f, s, where, externalText));
   return s;
 }
 
 } // namespace
 
-Result<std::vector<GraphLevel>> readConversationGraph(std::string_view json)
+Result<std::vector<GraphLevel>> readConversationGraph(std::string_view json,
+                                                     const std::set<int32_t> &externalText)
 {
   UE3_TRY_ASSIGN(Json doc, Json::parse(json));
   Fields f(doc, "the graph");
@@ -312,7 +333,8 @@ Result<std::vector<GraphLevel>> readConversationGraph(std::string_view json)
     std::set<int32_t> resRefs, conditionals;
     for (size_t k = 0; k < convs->items().size(); k++) {
       std::string where = level.level + " conversation " + std::to_string(k);
-      UE3_TRY_ASSIGN(ConversationSpec s, readConversation(convs->items()[k], where));
+      UE3_TRY_ASSIGN(ConversationSpec s,
+                     readConversation(convs->items()[k], where, externalText));
       if (s.level != level.level) {
         return Error(where + "'s host is " + s.level + ", not its level");
       }
@@ -327,6 +349,28 @@ Result<std::vector<GraphLevel>> readConversationGraph(std::string_view json)
   }
   if (out.empty()) {
     return Error("the graph has no levels");
+  }
+  // The strings go into one set of TLKs, so across the graph an id has one string, and no
+  // conversation's silent id may show another's text.
+  std::map<int32_t, const StringSpec *> strings;
+  for (const GraphLevel &level : out) {
+    for (const ConversationSpec &c : level.conversations) {
+      for (const StringSpec &str : c.strings) {
+        auto [it, added] = strings.emplace(str.id, &str);
+        if (!added && (it->second->text != str.text || it->second->female != str.female)) {
+          return Error("string " + std::to_string(str.id) +
+                       " has different texts in two conversations");
+        }
+      }
+    }
+  }
+  for (const GraphLevel &level : out) {
+    for (const ConversationSpec &c : level.conversations) {
+      if (c.silent && strings.count(*c.silent)) {
+        return Error(c.package + "." + c.name + "'s silent id " + std::to_string(*c.silent) +
+                     " is another conversation's string");
+      }
+    }
   }
   return out;
 }
