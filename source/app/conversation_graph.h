@@ -10,13 +10,14 @@
 #include <vector>
 
 /**
- * Reading `conversation-graph.json`, the study's conversation graph (schema version 2,
+ * Reading `conversation-graph.json`, the study's conversation graph (schema version 3,
  * study `src/storylet/compile/convgraph.ts`): a change set's conversations, grouped by host
- * level, so that each level is built once.
+ * level, so that each level is built once. Version 3 gives every speaker a `name`, a
+ * string id or null, which only a `voice` may have; version 2, with no `name`, still reads.
  *
  * The reader keeps the study's rules (unknown keys refused, every key needed, null for
  * none) and the writer's (`checkConversationSpec`). It refuses, for now, what the writer
- * can't build yet: LE2, `voice` speakers and `REPLY_DIALOGEND`.
+ * can't build yet: LE2 and `REPLY_DIALOGEND`.
  */
 namespace melevel::app {
 
@@ -35,9 +36,10 @@ struct GraphLevel {
  *  - every spoken node's text and every paraphrase but the silent id has a string, unless
  *    it is in `externalText` (ids shown from another TLK, which a probe may name), and the
  *    silent id has none.
- * Across the graph, one id has one string, and no conversation's silent id is another's
- * string. Within a level, conversations need distinct packages, resource ids and
- * conditionals.
+ *  - a voice's name has a string.
+ * Across the graph, one id has one string, no conversation's silent id is another's
+ * string, and a voice's tag is no `existing` or `party` speaker's. Within a level, a voice
+ * has one name, and conversations need distinct packages, resource ids and conditionals.
  */
 ue3::Result<std::vector<GraphLevel>> readConversationGraph(
     std::string_view json, const std::set<int32_t> &externalText = {});

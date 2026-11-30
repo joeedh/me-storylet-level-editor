@@ -4,6 +4,7 @@
 
 #include "ue3/result.h"
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -20,9 +21,10 @@
  * The file is `{"version": 2, "conversations": {"<package>.<name>": {...}}}`, keyed by
  * conversation because node ids repeat across conversations. A conversation's probe has
  * `nodes`, by node id; `faceSetsFrom`, which gives a speaker another tag's face sets (for
- * a tag no face set is named after); and `externalText`, string ids its nodes may show
- * that the graph has no string for, because another TLK holds them (vanilla's
- * "Male"/"Female", 134217731, as a gender control). A node's settings:
+ * a tag no face set is named after); `externalText`, string ids its nodes may show that
+ * the graph has no string for, because another TLK holds them (vanilla's "Male"/"Female",
+ * 134217731, as a gender control); and `locations`, a voice speaker's `[x, y, z]` in place
+ * of where the level pass would put it. A node's settings:
  *
  *  - `nonTextLine` (entries): the entry's `bNonTextLine`, in place of the writer's rule
  *    (`entryNonTextLine`);
@@ -30,7 +32,9 @@
  *    node's InterpGroup for the line's length;
  *  - `voTrack` (entries): false leaves out the node's VO-elements track;
  *  - `completedSets` (entries and replies): a plot bool set when the node's Interp
- *    completes.
+ *    completes;
+ *  - `switchCamera` (entries and replies): a stage camera's name, keyed at 0 on a
+ *    `BioEvtSysTrackSwitchCamera` track in the node's "Conversation" group.
  */
 namespace melevel::app {
 
@@ -39,6 +43,7 @@ struct NodeProbe {
   std::optional<int32_t> subtitle;
   bool voTrack = true;
   std::optional<int32_t> completedSets;
+  std::optional<std::string> switchCamera;
 
   /** The settings that differ from a plain build, as `key=value`, for reports. */
   std::vector<std::string> describe() const;
@@ -51,6 +56,8 @@ struct ConversationProbe {
   std::map<std::string, std::string> faceSetsFrom;
   /** String ids from another TLK, which the graph needn't hold. */
   std::set<int32_t> externalText;
+  /** Voice speakers' locations, by tag. */
+  std::map<std::string, std::array<float, 3>> locations;
 };
 
 /** The tag whose face sets speaker `tag` takes: its own unless the probe says. */

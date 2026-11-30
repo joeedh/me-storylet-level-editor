@@ -181,9 +181,11 @@ void testSpeakers()
                                                "\"listener\": 1"},
                             {uses.first, "{\"id\": 5, \"speaker\": 0, \"listener\": 0"}}));
   test_assert(!with("\"listener\": 1", "\"listener\": 0")); // hench_tali unused
-  // Refused: a voice, a repeated tag (ignoring case), an empty tag, an unused speaker,
-  // Shepard or an unknown index speaking, and an unknown listener.
-  test_assert(!with("\"party\"", "\"voice\""));
+  // A voice reads; version 2 gives it no name.
+  test_assert(with("\"party\"", "\"voice\""));
+  // Refused: a repeated tag (ignoring case), an empty tag, an unused speaker, Shepard or
+  // an unknown index speaking, an unknown listener, and a name in version 2.
+  test_assert(!with("\"party\"", "\"party\", \"name\": 10"));
   test_assert(!with("\"hench_tali\"", "\"NOR_Adams\""));
   test_assert(!with("\"hench_tali\"", "\"\""));
   test_assert(!with("\"speaker\": 0", "\"speaker\": -2"));
@@ -194,6 +196,76 @@ void testSpeakers()
                                              "\"binding\": \"existing\"}]"));
   test_assert(!readsWith("{\"id\": 5, \"speaker\": -1", "{\"id\": 5, \"speaker\": 0"));
   test_assert(!with("\"binding\": \"existing\"}, ", "\"binding\": \"existing\", \"x\": 1}, "));
+}
+
+/** Version 3: every speaker has a name, a string id or null, and only a voice's may be one. */
+void testVoices()
+{
+  const std::pair<std::string, std::string> v3 = {"\"version\": 2", "\"version\": 3"};
+  const std::pair<std::string, std::string> uses = {
+      "{\"id\": 5, \"speaker\": -1, \"listener\": -2",
+      "{\"id\": 5, \"speaker\": 0, \"listener\": 1"};
+  auto speakers = [&](const std::string &list) {
+    return readsWithAll({v3, uses, {"\"speakers\": []", "\"speakers\": [" + list + "]"}});
+  };
+  const std::string adams =
+      "{\"tag\": \"nor_adams\", \"binding\": \"existing\", \"name\": null}";
+  const std::string voice = "{\"tag\": \"mod_x_voice\", \"binding\": \"voice\", \"name\": 13}";
+  test_assert(speakers(adams + ", " + voice));
+  {
+    std::string t = kGraph;
+    for (const auto &[from, to] :
+         {v3, uses, {"\"speakers\": []", "\"speakers\": [" + adams + ", " + voice + "]"}}) {
+      t.replace(t.find(from), from.size(), to);
+    }
+    auto graph = readConversationGraph(t);
+    test_assert(graph.ok());
+    if (graph.ok()) {
+      const ConversationSpec &s = graph.value()[0].conversations[0];
+      test_assert(!s.speakers[0].name && s.speakers[1].name == 13 &&
+                  s.speakers[1].binding == "voice");
+    }
+  }
+  // A voice with no name; a name with no string; a name on an existing speaker; no name
+  // key in version 3.
+  test_assert(speakers(adams + ", {\"tag\": \"mod_x_voice\", \"binding\": \"voice\", "
+                               "\"name\": null}"));
+  test_assert(!speakers(adams + ", {\"tag\": \"mod_x_voice\", \"binding\": \"voice\", "
+                                "\"name\": 77}"));
+  test_assert(!speakers("{\"tag\": \"nor_adams\", \"binding\": \"existing\", \"name\": 13}, " +
+                        voice));
+  test_assert(!speakers("{\"tag\": \"nor_adams\", \"binding\": \"existing\"}, " + voice));
+}
+
+/** Across conversations: a voice tag is never another speaker's, and has one name a level. */
+void testVoicesAcross()
+{
+  std::string text = kGraph;
+  text.replace(text.find("\"version\": 2"), 12, "\"version\": 3");
+  size_t open = text.find("\"conversations\": [") + std::string("\"conversations\": [").size();
+  size_t close = text.rfind("]}]}");
+  std::string conv = text.substr(open, close - open);
+  auto changed = [](std::string c, const std::string &from, const std::string &to) {
+    c.replace(c.find(from), from.size(), to);
+    return c;
+  };
+  auto withSpeaker = [&](std::string c, const std::string &speaker) {
+    c = changed(c, "\"speakers\": []", "\"speakers\": [" + speaker + "]");
+    return changed(c, "{\"id\": 5, \"speaker\": -1", "{\"id\": 5, \"speaker\": 0");
+  };
+  std::string other = changed(changed(changed(conv, "\"m_D\"", "\"n_D\""), "\"resRefId\": 1",
+                                      "\"resRefId\": 2"),
+                              "\"conditional\": 9", "\"conditional\": 8");
+  const std::string voice = "{\"tag\": \"mod_x_voice\", \"binding\": \"voice\", \"name\": 13}";
+  auto both = [&](const std::string &a, const std::string &b) {
+    std::string t = text;
+    t.replace(open, close - open, withSpeaker(conv, a) + ", " + withSpeaker(other, b));
+    return readConversationGraph(t).ok();
+  };
+  test_assert(both(voice, voice)); // one voice, shared
+  test_assert(!both(voice, "{\"tag\": \"MOD_X_VOICE\", \"binding\": \"voice\", \"name\": 12}"));
+  test_assert(!both(voice, "{\"tag\": \"mod_x_voice\", \"binding\": \"existing\", "
+                           "\"name\": null}"));
 }
 
 /**
@@ -308,6 +380,8 @@ int main()
   testValid();
   testRefusals();
   testSpeakers();
+  testVoices();
+  testVoicesAcross();
   testStartSpeakers();
   testStrings();
   testTwoInALevel();

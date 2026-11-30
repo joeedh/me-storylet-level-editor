@@ -4,6 +4,8 @@
 
 #include "ue3/tlk.h"
 
+#include <algorithm>
+#include <cctype>
 #include <map>
 #include <set>
 
@@ -15,7 +17,9 @@ using ue3::Error;
 using ue3::Result;
 using ue3::Status;
 
-constexpr int64_t kGraphVersion = 2;
+/** Version 3 gives every speaker a `name`; version 2, which has none, is still read. */
+constexpr int64_t kGraphVersion = 3;
+constexpr int64_t kOldestGraphVersion = 2;
 
 Status list(const Fields &f, std::string_view key, const Json *&out)
 {
@@ -186,6 +190,11 @@ Status checkStrings(const Fields &f, ConversationSpec &s, const std::string &whe
       UE3_TRY(need(r.text, "reply " + std::to_string(r.id) + "'s text"));
     }
   }
+  for (const SpeakerSpec &sp : s.speakers) {
+    if (sp.name) {
+      UE3_TRY(need(*sp.name, "speaker " + sp.tag + "'s name"));
+    }
+  }
   if (s.silent && ids.count(*s.silent)) {
     return Error(where + ": the silent id " + std::to_string(*s.silent) +
                  " has a string, so it isn't silent");
@@ -194,7 +203,8 @@ Status checkStrings(const Fields &f, ConversationSpec &s, const std::string &whe
 }
 
 Result<ConversationSpec> readConversation(const Json &j, const std::string &where,
-                                          const std::set<int32_t> &externalText)
+                                          const std::set<int32_t> &externalText,
+                                          int64_t version)
 {
   Fields f(j, where);
   UE3_TRY(f.checkObject());
@@ -255,8 +265,18 @@ Result<ConversationSpec> readConversation(const Json &j, const std::string &wher
   for (size_t i = 0; i < speakers->items().size(); i++) {
     Fields sf(speakers->items()[i], where + " speaker " + std::to_string(i));
     UE3_TRY(sf.checkObject());
-    UE3_TRY(sf.exactly({"tag", "binding"}));
     SpeakerSpec sp;
+    if (version >= 3) {
+      UE3_TRY(sf.exactly({"tag", "binding", "name"}));
+      if (!sf.isNull("name")) {
+        int32_t name = 0;
+        UE3_TRY(sf.int32("name", name));
+        sp.name = name;
+      }
+    }
+    else {
+      UE3_TRY(sf.exactly({"tag", "binding"}));
+    }
     UE3_TRY(sf.string("tag", sp.tag));
     UE3_TRY(sf.string("binding", sp.binding));
     s.speakers.push_back(std::move(sp));
@@ -307,7 +327,7 @@ Result<std::vector<GraphLevel>> readConversationGraph(std::string_view json,
   UE3_TRY(f.exactly({"version", "levels"}));
   int32_t version = 0;
   UE3_TRY(f.int32("version", version));
-  if (version != kGraphVersion) {
+  if (version < kOldestGraphVersion || version > kGraphVersion) {
     return Error("the graph is version " + std::to_string(version) + "; melevel reads " +
                  std::to_string(kGraphVersion));
   }
@@ -334,7 +354,7 @@ Result<std::vector<GraphLevel>> readConversationGraph(std::string_view json,
     for (size_t k = 0; k < convs->items().size(); k++) {
       std::string where = level.level + " conversation " + std::to_string(k);
       UE3_TRY_ASSIGN(ConversationSpec s,
-                     readConversation(convs->items()[k], where, externalText));
+                     readConversation(convs->items()[k], where, externalText, version));
       if (s.level != level.level) {
         return Error(where + "'s host is " + s.level + ", not its level");
       }
@@ -360,6 +380,41 @@ Result<std::vector<GraphLevel>> readConversationGraph(std::string_view json,
         if (!added && (it->second->text != str.text || it->second->female != str.female)) {
           return Error("string " + std::to_string(str.id) +
                        " has different texts in two conversations");
+        }
+      }
+    }
+  }
+  // A voice tag names one actor the level pass adds: never another speaker's tag in the
+  // graph, and within a level, one name.
+  auto lower = [](std::string t) {
+    std::transform(t.begin(), t.end(), t.begin(),
+                   [](unsigned char ch) { return char(std::tolower(ch)); });
+    return t;
+  };
+  std::set<std::string> actorTags;
+  for (const GraphLevel &level : out) {
+    for (const ConversationSpec &c : level.conversations) {
+      for (const SpeakerSpec &sp : c.speakers) {
+        if (sp.binding != "voice") {
+          actorTags.insert(lower(sp.tag));
+        }
+      }
+    }
+  }
+  for (const GraphLevel &level : out) {
+    std::map<std::string, std::optional<int32_t>> voices;
+    for (const ConversationSpec &c : level.conversations) {
+      for (const SpeakerSpec &sp : c.speakers) {
+        if (sp.binding != "voice") {
+          continue;
+        }
+        if (actorTags.count(lower(sp.tag))) {
+          return Error(c.package + "." + c.name + "'s voice " + sp.tag +
+                       " is also an existing or party speaker's tag in the graph");
+        }
+        auto [it, added] = voices.emplace(lower(sp.tag), sp.name);
+        if (!added && it->second != sp.name) {
+          return Error("the voice " + sp.tag + " has two names in " + level.level);
         }
       }
     }

@@ -38,6 +38,19 @@ took real effort to find, or when you learn a diagnostic technique worth reusing
   track is what shows the text.
 - **How to spot it next time:** a line that waits, with its Completed bool set on time.
 
+### A name with two numbers loses one
+
+- **Symptom:** a stage camera written as `cam2_1_0` read back as `cam2_0`. The check
+  caught it, as "the camera track's camera or key".
+- **Cause:** `PackageBuilder::nameRef` splits the last number off ("cam2_1", number 1),
+  then looked the base up with `NameIndex::find`, which splits numbers too. The table
+  holds `cam2`, so the lookup returned `cam2` and its number was dropped.
+- **Fix:** the base is looked up exactly (`NameIndex::exact`). The engine splits only the
+  last number off a name, so `cam2_1_0` is `cam2_1` with number 1.
+- **How to spot it next time:** a name ending in two numbers, such as a stage camera or a
+  tag like `foo_2_1`, read back with one. Names with one number were never affected, which
+  is why the LEC comparisons never showed it.
+
 ### A failed build still passes ctest
 
 - **Symptom:** MSVC's build failed (a warning treated as an error), and then

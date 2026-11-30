@@ -6,6 +6,9 @@
 // it; the level read back against the one in memory; the host's changes, which must each
 // be one some conversation makes; and every command undone and redone.
 //
+// A level's voice speakers (app/voice_speakers.h) are added first, once for all its
+// conversations, and checked on the finished level.
+//
 // `--probe <file>` adds settings for single nodes that the graph doesn't have
 // (app/conversation_probe.h). The output lists them, so a probe level can't pass for a
 // plain one.
@@ -18,6 +21,7 @@
 #include "app/conversation_graph.h"
 #include "app/conversation_probe.h"
 #include "app/conversation_writer.h"
+#include "app/voice_speakers.h"
 #include "level/editor.h"
 #include "ue3/compare.h"
 #include "ue3/file.h"
@@ -54,13 +58,17 @@ struct BuiltLevel {
   size_t size = 0;
   std::vector<BuiltConversation> conversations;
   std::vector<std::string> host, readBack, priority;
+  std::vector<app::VoiceActor> voices;
+  std::vector<std::string> voiceProblems;
+  size_t voiceExports = 0;
   int commands = 0;
   bool undoes = false, redoes = false;
   bool ok() const
   {
     bool convs = std::all_of(conversations.begin(), conversations.end(),
                              [](const BuiltConversation &c) { return c.problems.empty(); });
-    return convs && host.empty() && readBack.empty() && priority.empty() && undoes && redoes;
+    return convs && host.empty() && readBack.empty() && priority.empty() &&
+           voiceProblems.empty() && undoes && redoes;
   }
 };
 
@@ -118,6 +126,17 @@ Result<BuiltLevel> buildLevel(const Args &args, const app::GraphLevel &graph,
   coredcc::Runtime rt;
   level::PackageEditor editor(rt, work);
   out.conversations.resize(graph.conversations.size());
+  UE3_TRY_ASSIGN(out.voices, app::levelVoices(graph, host.package, schemas, probe));
+  if (!out.voices.empty()) {
+    auto voiceEdits = app::writeVoiceActors(out.voices, work, schemas);
+    if (!voiceEdits.ok()) {
+      return Error(voiceEdits.error().message()).within("adding the voices");
+    }
+    out.voiceExports = voiceEdits.value().exports.size();
+    if (coredcc::Status st = editor.apply(std::move(voiceEdits).value()); !st.ok()) {
+      return Error(st.message()).within("applying the voices");
+    }
+  }
   for (size_t index : order(graph.conversations)) {
     const app::ConversationSpec &spec = graph.conversations[index];
     BuiltConversation c;
@@ -192,6 +211,21 @@ Result<BuiltLevel> buildLevel(const Args &args, const app::GraphLevel &graph,
     perSpec.push_back(std::move(p));
   }
   out.host = common(perSpec);
+  // The voices change the Level export, by appending to its actors and nothing else.
+  UE3_TRY_ASSIGN(out.voiceProblems, app::checkVoiceActors(out.voices, back, schemas));
+  if (!out.voices.empty()) {
+    UE3_TRY_ASSIGN(bool onlyVoices,
+                   app::levelChangedOnlyByVoices(out.voices, host.package, back, schemas));
+    for (const ExportDifference &d : vsHost.differ) {
+      const ExportEntry &x = host.package.exports[d.a];
+      if (onlyVoices && host.package.className(x.classIndex) == "Level") {
+        std::erase(out.host, "changed outside the splice: " + d.key);
+      }
+    }
+    if (!onlyVoices) {
+      out.voiceProblems.push_back("the Level changed by more than its new voices");
+    }
+  }
   UE3_TRY_ASSIGN(out.priority, app::checkSplicePriority(graph.conversations, back, schemas));
 
   // Undoing every command gives back the host as melevel writes it; redoing, the level.
@@ -297,7 +331,30 @@ int buildConversations(const Args &args)
       w.endObject();
     }
     w.endArray();
+    if (!b.voices.empty()) {
+      w.key("voices").beginArray();
+      for (const app::VoiceActor &v : b.voices) {
+        w.beginObject();
+        w.key("tag").string(v.tag);
+        if (v.name) {
+          w.key("name").integer(*v.name);
+        }
+        else {
+          w.key("name").null();
+        }
+        w.key("placed").string(v.placed);
+        w.key("location").beginArray();
+        for (float f : v.location) {
+          w.number(f);
+        }
+        w.endArray();
+        w.endObject();
+      }
+      w.endArray();
+      w.key("voiceExports").integer(int64_t(b.voiceExports));
+    }
     w.key("checks").beginObject();
+    writeStrings(w, "voices", b.voiceProblems);
     writeStrings(w, "readBack", b.readBack);
     writeStrings(w, "host", b.host);
     writeStrings(w, "priority", b.priority);

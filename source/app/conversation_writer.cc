@@ -137,9 +137,18 @@ Result<Template> readTemplate(const ConversationSpec &spec, const Package &tpl,
     t.faceSets.male.resize(2);
     t.faceSets.female.resize(2);
     for (const SpeakerSpec &sp : spec.speakers) {
-      UE3_TRY_ASSIGN(auto sets, speakerFaceSets(tpl, faceSetTag(probe, sp.tag)));
-      t.faceSets.male.push_back(sets.first);
-      t.faceSets.female.push_back(sets.second);
+      auto sets = speakerFaceSets(tpl, faceSetTag(probe, sp.tag));
+      if (!sets.ok() && sp.binding == "voice") {
+        // A voice's actor has no face to animate, so it takes the owner's sets.
+        t.faceSets.male.push_back(t.faceSets.male[1]);
+        t.faceSets.female.push_back(t.faceSets.female[1]);
+        continue;
+      }
+      if (!sets.ok()) {
+        return std::move(sets).takeError();
+      }
+      t.faceSets.male.push_back(sets.value().first);
+      t.faceSets.female.push_back(sets.value().second);
     }
   }
   return t;
@@ -393,6 +402,23 @@ private:
       UE3_TRY(k_.set(sub, "m_aTrackKeys",
                      arrayValue({structValue("BioTrackKey",
                                              {prop("KeyName", nameValue(name("SubTitle"))),
+                                              prop("fTime", floatValue(0))})})));
+    }
+
+    if (probe.switchCamera) {
+      // As vanilla's: one camera and one "Camera" key at 0, in the Conversation group.
+      UE3_TRY_ASSIGN(ObjectIndex cam,
+                     k_.addTrack(group, "SFXGame.BioEvtSysTrackSwitchCamera"));
+      UE3_TRY(k_.set(cam, "m_aCameras",
+                     arrayValue({structValue(
+                         "BioCameraSwitchData",
+                         {prop("nmStageSpecificCam",
+                               nameValue(package_.nameRef(*probe.switchCamera))),
+                          prop("bForceCrossingLineOfAction", boolValue(false)),
+                          prop("bUseForNextCamera", boolValue(false))})})));
+      UE3_TRY(k_.set(cam, "m_aTrackKeys",
+                     arrayValue({structValue("BioTrackKey",
+                                             {prop("KeyName", nameValue(name("Camera"))),
                                               prop("fTime", floatValue(0))})})));
     }
 

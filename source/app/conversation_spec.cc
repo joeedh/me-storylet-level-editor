@@ -126,11 +126,12 @@ static Status checkSpeakers(const ConversationSpec &s)
     if (sp.tag.empty()) {
       return Error("a speaker needs a tag");
     }
-    if (sp.binding != "existing" && sp.binding != "party") {
-      return Error("speaker " + sp.tag + ": binding must be existing or party" +
-                   (sp.binding == "voice" ? " (a voice needs an actor, which the writer "
-                                            "can't add yet)"
-                                          : ""));
+    if (sp.binding != "existing" && sp.binding != "party" && sp.binding != "voice") {
+      return Error("speaker " + sp.tag + ": binding must be existing, party or voice");
+    }
+    if (sp.name && sp.binding != "voice") {
+      return Error("speaker " + sp.tag + ": only a voice has a name; an " + sp.binding +
+                   " speaker's actor carries its own");
     }
     if (!tags.insert(lower(sp.tag)).second) {
       return Error("speaker tags must differ: " + sp.tag + " is given twice");

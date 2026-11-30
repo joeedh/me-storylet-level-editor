@@ -58,8 +58,10 @@ NameRef PackageBuilder::nameRef(std::string_view text)
 {
   auto [base, number] = splitNumber(text);
   if (number != 0) {
-    if (auto found = names_.find(base)) {
-      return NameRef{found->index, number};
+    // The base exactly: the engine splits only the last number off, so "cam2_1_0" is
+    // "cam2_1" with number 1, never "cam2" because the table holds "cam2".
+    if (std::optional<int32_t> found = names_.exact(base)) {
+      return NameRef{*found, number};
     }
     // As the engine does, a numbered name's base is what the table holds.
     int32_t index = work_.addName(FString{std::string(base), true});
@@ -103,12 +105,25 @@ ObjectIndex PackageBuilder::addImport(const ImportEntry &entry)
   return index;
 }
 
-ObjectIndex PackageBuilder::addExport(const ExportEntry &entry, std::vector<Property> props)
+ObjectIndex PackageBuilder::addExport(const ExportEntry &entry, std::vector<Property> props,
+                                      ExportPrefix prefix)
 {
   ObjectIndex index = work_.addExport(entry, {});
   exportPaths_.emplace(lower(work_.objectPath(index)), index);
-  edited_[size_t(index) - 1].props = std::move(props);
+  Edited &e = edited_[size_t(index) - 1];
+  e.props = std::move(props);
+  e.prefix = prefix;
   return index;
+}
+
+Status PackageBuilder::editBinary(ObjectIndex index, BinaryEdit edit)
+{
+  if (index <= 0 || size_t(index) > host_.exports.size()) {
+    return Error("export " + std::to_string(index) + " isn't the host's, so its binary "
+                 "can't be edited");
+  }
+  binaryEdits_[size_t(index) - 1].push_back(std::move(edit));
+  return Status();
 }
 
 Result<std::vector<Property> *> PackageBuilder::properties(ObjectIndex index, Schemas &schemas)
@@ -133,6 +148,27 @@ Result<PackageEdits> PackageBuilder::finish(Schemas &schemas)
   // Writing a list can add names (tag types, struct names), so the table is final only
   // after every list is written.
   std::map<size_t, std::vector<uint8_t>> data;
+  for (auto &[i, edits] : binaryEdits_) {
+    std::string label = work_.objectPath(ObjectIndex(i + 1));
+    if (edited_.count(i)) {
+      return Error("both its properties and its binary are edited").within(label);
+    }
+    auto read = readExportProperties(host_, i, schemas);
+    if (!read.ok()) {
+      return std::move(read).takeError().within(label);
+    }
+    auto old = host_.exportData(i);
+    size_t end = read.value().end;
+    std::vector<uint8_t> binary(old.begin() + std::ptrdiff_t(end), old.end());
+    for (BinaryEdit &edit : edits) {
+      if (Status st = edit(binary); !st.ok()) {
+        return Error(st.error().message()).within(label);
+      }
+    }
+    std::vector<uint8_t> out(old.begin(), old.begin() + std::ptrdiff_t(end));
+    out.insert(out.end(), binary.begin(), binary.end());
+    data[i] = std::move(out);
+  }
   for (auto &[i, e] : edited_) {
     std::string label = work_.objectPath(ObjectIndex(i + 1));
     if (e.read) {
@@ -153,7 +189,19 @@ Result<PackageEdits> PackageBuilder::finish(Schemas &schemas)
       return std::move(list).takeError().within(label);
     }
     ByteWriter w;
-    w.i32(0); // NetIndex
+    if (e.prefix.stateFrame) {
+      const ExportEntry &entry = work_.exports[i];
+      if (!(entry.objectFlags & ObjectFlags::HasStack)) {
+        return Error("a state frame without the HasStack flag").within(label);
+      }
+      w.i32(entry.classIndex); // Node
+      w.i32(entry.classIndex); // StateNode
+      w.u64(~uint64_t(0));     // ProbeMask
+      w.u16(0);                // LatentAction
+      w.i32(0);                // state stack count
+      w.i32(-1);               // Offset
+    }
+    w.i32(e.prefix.netIndex);
     w.bytes(list.value());
     data[i] = std::move(w).take();
   }

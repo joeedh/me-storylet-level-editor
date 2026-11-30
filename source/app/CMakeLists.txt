@@ -8,6 +8,7 @@ melevel_library(app
     conversation_writer.cc
     json.cc
     mod_strings.cc
+    voice_speakers.cc
   DEPS
     ue3
     level

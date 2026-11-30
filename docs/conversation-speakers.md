@@ -78,8 +78,10 @@ scratchpad. Marked **(inferred)** where it isn't measured.
 - **Cutscenes** (ME2's Prologue) play lines from matinee tracks, with subtitles on
   separate `BioEvtSysTrackSubtitles` tracks.
 - **A few vanilla speakers resolve to nothing** in their level set, all voiced: the last
-  N7 banter line (`n7gen_awayteam_vi`), Leviathan in `expak1_m3_meet_daughter_m`. Kismet
-  can spawn and tag actors, so this doesn't prove there is no actor.
+  N7 banter line (`n7gen_awayteam_vi`), Leviathan in `expak1_m3_meet_daughter_m`.
+  `SFXSeqAct_AIFactory2` spawns pawns with a tag, so this doesn't prove there is no
+  actor. No Kismet action sets an actor's tag otherwise, and points of interest can't
+  be spawned (`docs/plans/2026-11-29-voice-speakers.md`).
 
 ## Unchecked until tested in game
 

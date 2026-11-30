@@ -1,0 +1,12 @@
+{
+ "version": 2,
+ "conversations": {
+  "talivoice_D.talivoice_dlg": {
+   "nodes": {
+    "9002033": {
+     "switchCamera": "cam2_1_0"
+    }
+   }
+  }
+ }
+}

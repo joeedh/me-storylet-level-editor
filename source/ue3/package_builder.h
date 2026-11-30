@@ -8,6 +8,7 @@
 #include "ue3/schema.h"
 
 #include <cstddef>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -22,6 +23,20 @@
  * writes each list from the schemas. The result is the edits a `PackageEditor` applies.
  */
 namespace ue3 {
+
+/** What a new export's data holds before its tagged list. */
+struct ExportPrefix {
+  int32_t netIndex = 0;
+  /**
+   * An actor's state frame: Node and StateNode both the export's class, ProbeMask all
+   * ones, LatentAction 0, no state stack, and Offset -1 (26 bytes, before the NetIndex).
+   * The entry needs `ObjectFlags::HasStack`.
+   */
+  bool stateFrame = false;
+};
+
+/** An edit of an export's binary, the bytes after its tagged list. */
+using BinaryEdit = std::function<Status(std::vector<uint8_t> &binary)>;
 
 /** Splits "Foo_3" into "Foo" and number 4, as the engine does; otherwise number 0. */
 std::pair<std::string_view, int32_t> splitNumber(std::string_view text);
@@ -51,10 +66,18 @@ public:
   /** A new export's entry, to set its flags. Its name and outer mustn't change. */
   ExportEntry &newExport(ObjectIndex index) { return work_.exports.at(size_t(index) - 1); }
   /**
-   * Appends an export whose data is a NetIndex of 0 and the tagged list `props`. Its data
-   * size and offset are set when it is written.
+   * Appends an export whose data is `prefix` and the tagged list `props`. Its data size
+   * and offset are set when it is written.
    */
-  ObjectIndex addExport(const ExportEntry &entry, std::vector<Property> props);
+  ObjectIndex addExport(const ExportEntry &entry, std::vector<Property> props,
+                        ExportPrefix prefix = {});
+
+  /**
+   * Edits a host export's binary when `finish` writes it; several edits run in the order
+   * given. The bytes before the binary stay as they are, so an export can't have both
+   * its properties and its binary edited.
+   */
+  Status editBinary(ObjectIndex index, BinaryEdit edit);
 
   /**
    * An export's properties, to read or change: a new export's, or a host export's, which
@@ -68,6 +91,7 @@ public:
 private:
   struct Edited {
     std::vector<Property> props;
+    ExportPrefix prefix;
     /** For a host export, how it was read: its list is replaced in place. */
     std::unique_ptr<ExportProperties> read;
   };
@@ -77,6 +101,7 @@ private:
   NameIndex names_;
   std::map<std::string, ObjectIndex, std::less<>> exportPaths_, importPaths_;
   std::map<size_t, Edited> edited_;
+  std::map<size_t, std::vector<BinaryEdit>> binaryEdits_;
 };
 
 } // namespace ue3

@@ -20,7 +20,7 @@ Result<NodeProbe> readNode(const Json &value, const std::string &where)
 {
   Fields f(value, where);
   UE3_TRY(f.checkObject());
-  UE3_TRY(f.only({"nonTextLine", "subtitle", "voTrack", "completedSets"}));
+  UE3_TRY(f.only({"nonTextLine", "subtitle", "voTrack", "completedSets", "switchCamera"}));
   NodeProbe n;
   if (f.get("nonTextLine")) {
     bool b = false;
@@ -30,6 +30,14 @@ Result<NodeProbe> readNode(const Json &value, const std::string &where)
   UE3_TRY(f.optionalInt32("subtitle", n.subtitle));
   UE3_TRY(f.boolean("voTrack", n.voTrack));
   UE3_TRY(f.optionalInt32("completedSets", n.completedSets));
+  if (f.get("switchCamera")) {
+    std::string cam;
+    UE3_TRY(f.string("switchCamera", cam));
+    if (cam.empty()) {
+      return Error(where + ": switchCamera needs a camera's name");
+    }
+    n.switchCamera = cam;
+  }
   if ((n.subtitle && *n.subtitle <= 0) || (n.completedSets && *n.completedSets < 0)) {
     return Error(where + ": a string id must be positive, and a bool not negative");
   }
@@ -52,6 +60,9 @@ std::vector<std::string> NodeProbe::describe() const
   }
   if (completedSets) {
     out.push_back("completedSets=" + std::to_string(*completedSets));
+  }
+  if (switchCamera) {
+    out.push_back("switchCamera=" + *switchCamera);
   }
   return out;
 }
@@ -78,7 +89,7 @@ Result<Probe> readProbe(std::string_view json)
     }
     Fields cf(nodes, "the probe's " + name);
     UE3_TRY(cf.checkObject());
-    UE3_TRY(cf.only({"nodes", "faceSetsFrom", "externalText"}));
+    UE3_TRY(cf.only({"nodes", "faceSetsFrom", "externalText", "locations"}));
     ConversationProbe &c = out[name];
     if (const Json *from = cf.get("faceSetsFrom")) {
       if (from->kind() != Json::Kind::Object) {
@@ -102,6 +113,24 @@ Result<Probe> readProbe(std::string_view json)
           return Error(cf.name() + "'s externalText holds something other than a string id");
         }
         c.externalText.insert(int32_t(*n));
+      }
+    }
+    if (const Json *locs = cf.get("locations")) {
+      if (locs->kind() != Json::Kind::Object) {
+        return Error(cf.name() + "'s locations isn't an object");
+      }
+      for (const auto &[tag, xyz] : locs->members()) {
+        std::array<float, 3> at{};
+        bool ok = xyz.kind() == Json::Kind::Array && xyz.items().size() == 3;
+        for (size_t k = 0; ok && k < 3; k++) {
+          auto v = xyz.items()[k].number();
+          ok = v.has_value();
+          at[k] = ok ? float(*v) : 0.f;
+        }
+        if (!ok) {
+          return Error(cf.name() + "'s location for " + tag + " isn't [x, y, z]");
+        }
+        c.locations[tag] = at;
       }
     }
     const Json *nodeList = cf.get("nodes");
@@ -146,6 +175,15 @@ Status checkProbe(const Probe &probe, const std::vector<GraphLevel> &levels)
                      ", which isn't a speaker");
       }
     }
+    for (const auto &[tag, at] : conv.locations) {
+      bool voice = std::any_of(spec->speakers.begin(), spec->speakers.end(),
+                               [&](const SpeakerSpec &sp) {
+                                 return sp.tag == tag && sp.binding == "voice";
+                               });
+      if (!voice) {
+        return Error("the probe's " + name + " places " + tag + ", which isn't a voice");
+      }
+    }
     for (int32_t id : conv.externalText) {
       bool own = std::any_of(spec->strings.begin(), spec->strings.end(),
                              [&](const StringSpec &str) { return str.id == id; });
@@ -174,7 +212,8 @@ Status checkProbe(const Probe &probe, const std::vector<GraphLevel> &levels)
         return Error("the probe's " + what + " is silent, so it has no Kismet to probe");
       }
       if (reply && (node.nonTextLine || node.subtitle || !node.voTrack)) {
-        return Error("the probe's " + what + " is a reply: only completedSets applies");
+        return Error("the probe's " + what + " is a reply: only completedSets and "
+                                             "switchCamera apply");
       }
     }
   }

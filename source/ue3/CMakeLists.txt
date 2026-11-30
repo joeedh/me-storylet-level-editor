@@ -4,6 +4,7 @@ melevel_library(ue3
   SOURCES
     compare.cc
     file.cc
+    level.cc
     oodle.cc
     offsets.cc
     package.cc

@@ -289,6 +289,9 @@ Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
         std::string got = p.objectName(sets->value.items[k + 2].i);
         ok = got.size() >= want.size() &&
              equalsNoCase(got.substr(got.size() - want.size()), want);
+        // A voice with no face sets of its own takes the owner's.
+        ok = ok || (spec.speakers[k].binding == "voice" &&
+                    sets->value.items[k + 2].i == sets->value.items[1].i);
       }
       expect(ok, std::string(list) + ": one per speaker, after Shepard's and the owner's");
     }
@@ -412,7 +415,7 @@ Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
     ObjectIndex d = data.size() == 1 ? data[0] : 0;
     float length = -1;
     std::vector<int32_t> lines;
-    std::vector<ObjectIndex> subtitles;
+    std::vector<ObjectIndex> subtitles, cameras;
     if (d > 0) {
       UE3_TRY_ASSIGN(const std::vector<Property> *dp, level.props(d));
       if (const Property *l = find(*dp, "InterpLength")) {
@@ -425,6 +428,9 @@ Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
           }
           if (level.className(track) == "BioEvtSysTrackSubtitles") {
             subtitles.push_back(track);
+          }
+          if (level.className(track) == "BioEvtSysTrackSwitchCamera") {
+            cameras.push_back(track);
           }
         }
       }
@@ -450,6 +456,25 @@ Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
              t && t->value.f == 0 && k && p.nameText(k->value.name) == "SubTitle";
       }
       expect(ok, what + ": the subtitle track's string, length or key");
+    }
+    expect(cameras.size() == (probed.switchCamera ? 1u : 0u), what + ": camera tracks");
+    if (probed.switchCamera && cameras.size() == 1) {
+      UE3_TRY_ASSIGN(const std::vector<Property> *tp, level.props(cameras[0]));
+      const Property *cams = find(*tp, "m_aCameras");
+      const Property *keys = find(*tp, "m_aTrackKeys");
+      bool ok = cams && keys && cams->value.items.size() == 1 &&
+                keys->value.items.size() == 1;
+      if (ok) {
+        const Value &cam = cams->value.items[0], &key = keys->value.items[0];
+        const Property *c = find(cam.props, "nmStageSpecificCam");
+        const Property *t = find(key.props, "fTime");
+        const Property *k = find(key.props, "KeyName");
+        ok = c && p.nameText(c->value.name) == *probed.switchCamera &&
+             intIn(cam, "bForceCrossingLineOfAction") == 0 &&
+             intIn(cam, "bUseForNextCamera") == 0 && t && t->value.f == 0 && k &&
+             p.nameText(k->value.name) == "Camera";
+      }
+      expect(ok, what + ": the camera track's camera or key");
     }
     std::vector<ObjectIndex> completed = interp ? level.targets(interp, "Completed")
                                                 : std::vector<ObjectIndex>{};

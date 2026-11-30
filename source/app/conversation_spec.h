@@ -41,8 +41,13 @@ constexpr int32_t kOwnerSpeaker = -1;
 /** A speaker besides the owner and Shepard, found by the game by its actor's tag. */
 struct SpeakerSpec {
   std::string tag;
-  /** "existing" (an actor in the level) or "party" (a squadmate). */
+  /**
+   * "existing" (an actor in the level), "party" (a squadmate) or "voice" (no actor: the
+   * level pass adds an invisible point of interest with the tag, `app/voice_speakers.h`).
+   */
   std::string binding;
+  /** A voice's name, the string id its subtitle shows; other speakers' actors have one. */
+  std::optional<int32_t> name;
 };
 
 struct EntrySpec {
