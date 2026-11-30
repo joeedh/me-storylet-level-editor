@@ -1,7 +1,8 @@
 # Voice speakers
 
 **Status:** planned 2026-11-29, pressure-tested and revised the same day (see "Review").
-Steps 1 to 3 done; the test mod `talivoice` is built, waiting to be played.
+Steps 1 to 5 done; voices played in game on 2026-11-30 (see "In game"). Next is a
+default camera for voice lines.
 
 ## Goal
 
@@ -178,6 +179,23 @@ test's. Their probes, scans and analyses are in the session scratchpad (`voice/`
 - The result decides the default camera: if line 3's is the better shot, the writer gives
   voice lines a stage camera by default, when the start has a stage.
 
+### In game
+
+Played by the user on 2026-11-30, as a male Shepard. All five lines played, in order.
+
+- **Line 2:** the game found the POI by tag, so NetIndex -1, the appended actor and the
+  state frame all work. The subtitle showed "Melevel Voice", the module's
+  `m_srGameName`. The camera showed a starfield: with no camera track, it points at the
+  speaker, which floats 200 units above the stage.
+- **Line 3:** the `cam2_1_0` switch framed Tali dramatically, with pipes in the
+  foreground. It is clearly the better shot.
+- **Line 4:** the unnamed voice's subtitle showed its tag, `melevel_unnamed`.
+- **Lines 1 and 5:** no change from earlier tests, so binding the stage changed nothing
+  visible.
+
+So a voice line needs a stage camera by default; the POI's place matters only when no
+camera is given. A voice with no name shows its tag, so authors should always name one.
+
 ## Steps
 
 1. **`ue3`:** the builder's state frame, NetIndex and binary edit; `ue3/level.h`; unit
@@ -205,14 +223,16 @@ test's. Their probes, scans and analyses are in the session scratchpad (`voice/`
       Level binary writes back byte-equal.
     - The switch-camera check found a bug in `nameRef`: a name ending in two numbers lost
       one (`docs/debugging.md`). Fixed; no other output changed.
-- **Step 4:** the level and its strings are in library mod `talivoice`, not yet
-  installed.
+- **Step 4,** 2026-11-30: committed (`2b7d7bd`), installed as `talivoice` and played
+  (see "In game").
+- **Step 5,** 2026-11-30: the study was told melevel reads version 3, and the camera
+  result.
 
 ## Open questions
 
-- Whether a POI with NetIndex -1 is found by tag.
-- What a POI with no name shows.
-- The best default camera for a voice line.
+- Which stage camera a voice line takes by default, and how to choose it for any stage.
+  Line 3 used `cam2_1_0`, one of the cameras Tali's stage uses for Shepard, chosen by
+  hand.
 - Where to put a voice when the start has no stage, which is most vanilla starts.
 - A voice tag that an actor spawned elsewhere also has resolves to either. The study
   prefixes its tags, and nothing here can see every spawn.

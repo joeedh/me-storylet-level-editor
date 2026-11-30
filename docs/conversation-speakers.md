@@ -67,6 +67,13 @@ scratchpad. Marked **(inferred)** where it isn't measured.
     - LE3: about 60 `radio_*` tags, computer voices, announcers, and the dream voices
       (`dream_ashley`, `dream_kaidan`). Points of interest are the only actors for 3,291
       entries.
+- **melevel's voices play in LE3** (2026-11-30,
+  `docs/plans/2026-11-29-voice-speakers.md`).
+    - A POI melevel adds is found by tag.
+    - The subtitle shows the module's `m_srGameName`, or the speaker's tag when it has
+      none.
+    - With no camera track, the camera points at the POI; a stage camera framed the
+      owner well.
 - **A hologram is a real pawn streamed in.** ME2's Illusive Man is `nor_illusive_man`, a
   `BioPawn` in `BioD_Nor_104aCommIM`.
 - **The owner bound to the player:** some briefings (`n7bldinv1_fog_d`) have empty
