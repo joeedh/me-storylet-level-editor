@@ -208,7 +208,8 @@ ObjectIndex startLike(Level &level, const ConversationSpec &spec,
 
 Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
                                                    const Package &p, Schemas &schemas,
-                                                   const ConversationProbe *probe)
+                                                   const ConversationProbe *probe,
+                                                   bool spoken)
 {
   Level level(p, schemas);
   std::vector<std::string> problems;
@@ -279,7 +280,8 @@ Result<std::vector<std::string>> checkConversation(const ConversationSpec &spec,
     }
     expect(same, "the speaker list's tags");
   }
-  if (!spec.speakers.empty()) {
+  // A conversation with audio has none (voice_audio.h checks that).
+  if (!spec.speakers.empty() && !spoken) {
     for (const char *list : {"m_aMaleFaceSets", "m_aFemaleFaceSets"}) {
       const Property *sets = find(*cp, list);
       bool ok = sets && sets->value.items.size() == spec.speakers.size() + 2;

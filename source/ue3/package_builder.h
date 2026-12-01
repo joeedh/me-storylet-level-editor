@@ -78,6 +78,11 @@ public:
    * its properties and its binary edited.
    */
   Status editBinary(ObjectIndex index, BinaryEdit edit);
+  /**
+   * A new export's binary, written after its tagged list. A stored offset in it (a bulk
+   * data record's) is set when the package is written.
+   */
+  Status setBinary(ObjectIndex index, std::vector<uint8_t> binary);
 
   /**
    * An export's properties, to read or change: a new export's, or a host export's, which
@@ -92,6 +97,8 @@ private:
   struct Edited {
     std::vector<Property> props;
     ExportPrefix prefix;
+    /** A new export's binary. */
+    std::vector<uint8_t> binary;
     /** For a host export, how it was read: its list is replaced in place. */
     std::unique_ptr<ExportProperties> read;
   };

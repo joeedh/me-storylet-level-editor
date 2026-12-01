@@ -126,6 +126,17 @@ Status PackageBuilder::editBinary(ObjectIndex index, BinaryEdit edit)
   return Status();
 }
 
+Status PackageBuilder::setBinary(ObjectIndex index, std::vector<uint8_t> binary)
+{
+  if (index <= 0 || size_t(index) <= host_.exports.size() ||
+      size_t(index) > work_.exports.size()) {
+    return Error("export " + std::to_string(index) + " isn't a new one, so its binary "
+                 "can't be set");
+  }
+  edited_.at(size_t(index) - 1).binary = std::move(binary);
+  return Status();
+}
+
 Result<std::vector<Property> *> PackageBuilder::properties(ObjectIndex index, Schemas &schemas)
 {
   if (index <= 0 || size_t(index) > work_.exports.size()) {
@@ -203,6 +214,7 @@ Result<PackageEdits> PackageBuilder::finish(Schemas &schemas)
     }
     w.i32(e.prefix.netIndex);
     w.bytes(list.value());
+    w.bytes(e.binary);
     data[i] = std::move(w).take();
   }
 

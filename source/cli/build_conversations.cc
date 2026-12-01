@@ -11,7 +11,8 @@
 //
 // `--probe <file>` adds settings for single nodes that the graph doesn't have
 // (app/conversation_probe.h). The output lists them, so a probe level can't pass for a
-// plain one.
+// plain one. Lines the probe gives audio (app/voice_audio.h) have their WEMs in one AFC per
+// level, written beside it, and are checked through to its bytes.
 
 #include "cli/commands.h"
 #include "cli/load.h"
@@ -21,6 +22,7 @@
 #include "app/conversation_graph.h"
 #include "app/conversation_probe.h"
 #include "app/conversation_writer.h"
+#include "app/voice_audio.h"
 #include "app/voice_camera.h"
 #include "app/voice_speakers.h"
 #include "level/editor.h"
@@ -53,12 +55,17 @@ struct BuiltConversation {
   std::vector<std::string> probed;
   /** The camera chosen for each voice line, or none and why. */
   std::vector<app::VoiceCamera> cameras;
+  /** The lines with audio. */
+  app::ConversationAudio audio;
 };
 
 /** One level built, checked and written; `ok` if every check passed. */
 struct BuiltLevel {
   std::string level, path, sha256;
   size_t size = 0;
+  /** The AFC, if any line has new audio. */
+  std::string afcPath, afcSha256;
+  size_t afcSize = 0;
   std::vector<BuiltConversation> conversations;
   std::vector<std::string> host, readBack, priority;
   std::vector<app::VoiceActor> voices;
@@ -110,7 +117,8 @@ std::vector<size_t> order(const std::vector<app::ConversationSpec> &conversation
 }
 
 Result<BuiltLevel> buildLevel(const Args &args, const app::GraphLevel &graph,
-                              const app::Probe &probe, const std::filesystem::path &game,
+                              const app::Probe &probe, const std::filesystem::path &probeFolder,
+                              const std::filesystem::path &game,
                               const std::filesystem::path &outFolder)
 {
   std::filesystem::path bioGame = game / "BioGame";
@@ -129,6 +137,9 @@ Result<BuiltLevel> buildLevel(const Args &args, const app::GraphLevel &graph,
   coredcc::Runtime rt;
   level::PackageEditor editor(rt, work);
   out.conversations.resize(graph.conversations.size());
+  // The level's AFC: every new line's WEM, named after the first conversation with one.
+  std::vector<uint8_t> afc;
+  std::string afcName;
   UE3_TRY_ASSIGN(out.voices, app::levelVoices(graph, host.package, schemas, probe));
   if (!out.voices.empty()) {
     auto voiceEdits = app::writeVoiceActors(out.voices, work, schemas);
@@ -171,7 +182,27 @@ Result<BuiltLevel> buildLevel(const Args &args, const app::GraphLevel &graph,
     if (!c.cameras.empty()) {
       probed = &withCameras;
     }
-    auto written = app::writeConversation(spec, work, t->second.package, schemas, probed);
+    // Lines with audio: their lengths, and not non-text lines, as if probed.
+    auto lines = app::readLineAudio(spec, probed, probeFolder, t->second.package, schemas);
+    if (!lines.ok()) {
+      return Error(lines.error().message()).within(c.name);
+    }
+    c.audio.lines = std::move(lines).value();
+    for (app::LineAudio &l : c.audio.lines) {
+      if (l.events.empty()) {
+        afcName = afcName.empty() ? spec.package + "_VO_Int" : afcName;
+        l.offset = uint32_t(afc.size());
+        afc.insert(afc.end(), l.wem.begin(), l.wem.end());
+      }
+    }
+    c.audio.afc = afcName;
+    app::ConversationSpec timed = app::withAudioLengths(spec, c.audio.lines);
+    app::ConversationProbe withAudio = app::withAudioProbe(probed, c.audio.lines);
+    if (!c.audio.empty()) {
+      probed = &withAudio;
+    }
+    auto written = app::writeConversation(timed, work, t->second.package, schemas, probed,
+                                          &c.audio);
     if (!written.ok()) {
       return Error(written.error().message()).within("building " + c.name);
     }
@@ -184,7 +215,8 @@ Result<BuiltLevel> buildLevel(const Args &args, const app::GraphLevel &graph,
       return Error(st.message()).within("applying " + c.name);
     }
     // Checked now, before a later conversation splices in front of its start.
-    UE3_TRY_ASSIGN(c.problems, app::checkConversation(spec, work, schemas, probed));
+    UE3_TRY_ASSIGN(c.problems, app::checkConversation(timed, work, schemas, probed,
+                                                      !c.audio.empty()));
     out.conversations[index] = std::move(c);
   }
 
@@ -199,6 +231,13 @@ Result<BuiltLevel> buildLevel(const Args &args, const app::GraphLevel &graph,
   out.path = pathText(outPath);
   out.size = bytes.size();
   out.sha256 = hexBytes(sha256(bytes));
+  if (!afc.empty()) {
+    std::filesystem::path afcPath = outFolder / (afcName + ".afc");
+    UE3_TRY(writeFile(afcPath, afc));
+    out.afcPath = pathText(afcPath);
+    out.afcSize = afc.size();
+    out.afcSha256 = hexBytes(sha256(afc));
+  }
 
   // Read back, the level must be the one in memory; against the host, every change one
   // some conversation makes.
@@ -237,6 +276,13 @@ Result<BuiltLevel> buildLevel(const Args &args, const app::GraphLevel &graph,
     }
   }
   UE3_TRY_ASSIGN(out.priority, app::checkSplicePriority(graph.conversations, back, schemas));
+  // Each line's audio, through the bank to its bytes in the AFC as written.
+  for (size_t i = 0; i < graph.conversations.size(); i++) {
+    BuiltConversation &c = out.conversations[i];
+    UE3_TRY_ASSIGN(std::vector<std::string> p,
+                   app::checkAudio(graph.conversations[i], c.audio, back, schemas, afc));
+    c.problems.insert(c.problems.end(), p.begin(), p.end());
+  }
 
   // Undoing every command gives back the host as melevel writes it; redoing, the level.
   out.commands = editor.steps();
@@ -303,7 +349,9 @@ int buildConversations(const Args &args)
 
   std::vector<BuiltLevel> built;
   for (const app::GraphLevel &level : graph.value()) {
-    auto b = buildLevel(args, level, probe, *game, argPath(args.positional[1]));
+    std::filesystem::path probeFolder =
+        probeArg ? argPath(*probeArg).parent_path() : std::filesystem::path();
+    auto b = buildLevel(args, level, probe, probeFolder, *game, argPath(args.positional[1]));
     if (!b.ok()) {
       return printError(Error(b.error().message()).within(level.level).message());
     }
@@ -324,6 +372,13 @@ int buildConversations(const Args &args)
     w.key("size").integer(int64_t(b.size));
     w.key("sha256").string(b.sha256);
     w.endObject();
+    if (!b.afcPath.empty()) {
+      w.key("afc").beginObject();
+      w.key("path").string(b.afcPath);
+      w.key("size").integer(int64_t(b.afcSize));
+      w.key("sha256").string(b.afcSha256);
+      w.endObject();
+    }
     w.key("conversations").beginArray();
     for (const BuiltConversation &c : b.conversations) {
       w.beginObject();
@@ -337,6 +392,24 @@ int buildConversations(const Args &args)
       writeStrings(w, "problems", c.problems);
       if (!c.probed.empty()) {
         writeStrings(w, "probed", c.probed);
+      }
+      if (!c.audio.empty()) {
+        w.key("audio").beginArray();
+        for (const app::LineAudio &l : c.audio.lines) {
+          w.beginObject();
+          w.key("node").integer(l.node);
+          w.key("seconds").number(l.seconds);
+          if (l.events.empty()) {
+            w.key("codec").string(l.info.plugin == ue3::wwise::kPcm ? "pcm" : "vorbis");
+            w.key("bytes").integer(int64_t(l.wem.size()));
+            w.key("offset").integer(int64_t(l.offset));
+          }
+          else {
+            writeStrings(w, "events", l.events);
+          }
+          w.endObject();
+        }
+        w.endArray();
       }
       if (!c.cameras.empty()) {
         w.key("voiceCameras").beginArray();

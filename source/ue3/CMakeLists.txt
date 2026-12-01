@@ -22,4 +22,5 @@ melevel_library(ue3
     tlk.cc
     values.cc
     writer.cc
+    wwise.cc
 )

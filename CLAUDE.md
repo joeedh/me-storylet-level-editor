@@ -53,9 +53,12 @@ It owns writing mods (the user's decisions, 2026-11-24 and 2026-11-25):
 
 Until each writer exists, `me-gamedata-export`'s builders do that job.
 
-- **Current plan:** `docs/plans/2026-11-30-voice-camera.md`: a default stage camera for
-  voice lines, from vanilla's own shots on the start, which need `stage: copy` (the
-  user's request, 2026-11-30). Played in game.
+- **Current plan:** `docs/plans/2026-11-30-voice-audio.md`: spoken audio for lines, from
+  a WAV or WEM, by vanilla's sound-object route, with no lip sync yet (the user's order,
+  2026-11-30).
+- **Done:** `docs/plans/2026-11-30-voice-camera.md`: a default stage camera for voice
+  lines, from vanilla's own shots on the start, which need `stage: copy` (the user's
+  request, 2026-11-30). Played in game.
 - **Done:** `docs/plans/2026-11-29-voice-speakers.md`: speakers with no actor in the
   level, each an invisible point of interest melevel adds (the study's request, and the
   user's choice, 2026-11-29), played in game. Graph version 3 gives speakers a `name`.
@@ -94,7 +97,8 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
       one built from it; `package_builder.h` builds additions as values on a copy of a
       host and writes them into such edits. `values.h` makes property values by hand.
       `tlk.h` reads and writes talk files (`.tlk`), keeping their content, not their
-      bytes. `level.h` reads a Level's actor list and appends to it.
+      bytes. `level.h` reads a Level's actor list and appends to it. `wwise.h` reads and
+      writes Wwise's ids, WEMs and version 134 banks.
     - `level/`: `editor.h`'s `PackageEditor` runs those edits as coredcc commands, each
       holding only its delta, in a linear history. The package isn't a coredcc block:
       commands hold a pointer to it and run with `runInstance`, so no Library is needed.
@@ -109,7 +113,8 @@ Until each writer exists, `me-gamedata-export`'s builders do that job.
       conversation graph (`conversation_graph.h`, `conversation-graph.json`, which adds
       checks, several starts and silent nodes), its checks (`conversation_check.h`),
       probes of node settings the graph lacks (`conversation_probe.h`), voice speakers'
-      actors (`voice_speakers.h`) and cameras (`voice_camera.h`), reading a level before
+      actors (`voice_speakers.h`), cameras (`voice_camera.h`) and audio
+      (`voice_audio.h`), reading a level before
       writing to it (`export_reader.h`), a mod's strings in its eight TLKs
       (`mod_strings.h`), and a small JSON reader with a field reader (`json_fields.h`).
     - `cli/`: `melevel`. Every command prints one JSON document; errors are

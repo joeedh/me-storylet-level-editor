@@ -20,7 +20,8 @@ Result<NodeProbe> readNode(const Json &value, const std::string &where)
 {
   Fields f(value, where);
   UE3_TRY(f.checkObject());
-  UE3_TRY(f.only({"nonTextLine", "subtitle", "voTrack", "completedSets", "switchCamera"}));
+  UE3_TRY(f.only({"nonTextLine", "subtitle", "voTrack", "completedSets", "switchCamera",
+                  "audio", "soundEvents"}));
   NodeProbe n;
   if (f.get("nonTextLine")) {
     bool b = false;
@@ -37,6 +38,29 @@ Result<NodeProbe> readNode(const Json &value, const std::string &where)
       return Error(where + ": switchCamera needs a camera's name");
     }
     n.switchCamera = cam;
+  }
+  if (f.get("audio")) {
+    std::string file;
+    UE3_TRY(f.string("audio", file));
+    if (file.empty()) {
+      return Error(where + ": audio needs a file");
+    }
+    n.audio = file;
+  }
+  if (const Json *events = f.get("soundEvents")) {
+    for (const Json &e : events->items()) {
+      if (!e.string() || e.string()->empty()) {
+        return Error(where + ": soundEvents are events' paths");
+      }
+      n.soundEvents.push_back(std::string(*e.string()));
+    }
+    if (events->kind() != Json::Kind::Array || n.soundEvents.size() != 2) {
+      return Error(where + ": soundEvents needs two paths, the male event's and the "
+                           "female's");
+    }
+  }
+  if (n.audio && !n.soundEvents.empty()) {
+    return Error(where + ": audio and soundEvents both give the line's audio");
   }
   if ((n.subtitle && *n.subtitle <= 0) || (n.completedSets && *n.completedSets < 0)) {
     return Error(where + ": a string id must be positive, and a bool not negative");
@@ -63,6 +87,12 @@ std::vector<std::string> NodeProbe::describe() const
   }
   if (switchCamera) {
     out.push_back("switchCamera=" + *switchCamera);
+  }
+  if (audio) {
+    out.push_back("audio=" + *audio);
+  }
+  if (!soundEvents.empty()) {
+    out.push_back("soundEvents=" + soundEvents[0] + "," + soundEvents[1]);
   }
   return out;
 }
@@ -211,7 +241,8 @@ Status checkProbe(const Probe &probe, const std::vector<GraphLevel> &levels)
       if (entry ? entry->silent : reply->silent) {
         return Error("the probe's " + what + " is silent, so it has no Kismet to probe");
       }
-      if (reply && (node.nonTextLine || node.subtitle || !node.voTrack)) {
+      if (reply && (node.nonTextLine || node.subtitle || !node.voTrack || node.audio ||
+                    !node.soundEvents.empty())) {
         return Error("the probe's " + what + " is a reply: only completedSets and "
                                              "switchCamera apply");
       }

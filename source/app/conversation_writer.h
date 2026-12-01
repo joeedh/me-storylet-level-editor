@@ -2,6 +2,7 @@
 
 #include "app/conversation_probe.h"
 #include "app/conversation_spec.h"
+#include "app/voice_audio.h"
 
 #include "ue3/package.h"
 #include "ue3/package_diff.h"
@@ -41,12 +42,15 @@ struct ConversationEdits {
 /**
  * The edits that add `spec`'s conversation to `host`. `templatePackage` holds the spec's
  * template conversation. `probe`, if given, holds settings for single nodes that the spec
- * doesn't have (`conversation_probe.h`); without it, every node is built plainly.
+ * doesn't have (`conversation_probe.h`); without it, every node is built plainly. `audio`,
+ * if not empty, gives lines spoken audio (`voice_audio.h`): the conversation then has
+ * sound objects and no face sets.
  */
 ue3::Result<ConversationEdits> writeConversation(const ConversationSpec &spec,
                                                  const ue3::Package &host,
                                                  const ue3::Package &templatePackage,
                                                  ue3::Schemas &schemas,
-                                                 const ConversationProbe *probe = nullptr);
+                                                 const ConversationProbe *probe = nullptr,
+                                                 const ConversationAudio *audio = nullptr);
 
 } // namespace melevel::app

@@ -157,9 +157,9 @@ Result<Template> readTemplate(const ConversationSpec &spec, const Package &tpl,
 class Writer {
 public:
   Writer(const ConversationSpec &spec, const Package &host, const Package &tpl,
-         Schemas &schemas, const ConversationProbe *probe)
-      : spec_(spec), probe_(probe), tpl_(tpl), schemas_(schemas), package_(host),
-        k_(package_, schemas)
+         Schemas &schemas, const ConversationProbe *probe, const ConversationAudio *audio)
+      : spec_(spec), probe_(probe), audio_(audio), tpl_(tpl), schemas_(schemas),
+        package_(host), k_(package_, schemas)
   {
   }
 
@@ -224,10 +224,25 @@ private:
       }
       return arrayValue(std::move(items));
     };
-    UE3_TRY_ASSIGN(Value male, faces(t.faceSets.male));
-    UE3_TRY_ASSIGN(Value female, faces(t.faceSets.female));
-    UE3_TRY_ASSIGN(ObjectIndex non, k_.importPath(t.faceSets.nonSpeaker, "FaceFXAnimSet",
-                                                  "Engine"));
+    // With audio, vanilla's sound-object route: the events, and no face sets.
+    bool spoken = audio_ && !audio_->empty();
+    Value male, female, maleSounds, femaleSounds;
+    ObjectIndex non = 0;
+    if (spoken) {
+      UE3_TRY_ASSIGN(auto events, writeAudio(k_, spec_, *audio_, tpl_, pkg));
+      std::vector<Value> m, f;
+      for (auto [me, fe] : events) {
+        m.push_back(objectValue(me));
+        f.push_back(objectValue(fe));
+      }
+      maleSounds = arrayValue(std::move(m));
+      femaleSounds = arrayValue(std::move(f));
+    }
+    else {
+      UE3_TRY_ASSIGN(male, faces(t.faceSets.male));
+      UE3_TRY_ASSIGN(female, faces(t.faceSets.female));
+      UE3_TRY_ASSIGN(non, k_.importPath(t.faceSets.nonSpeaker, "FaceFXAnimSet", "Engine"));
+    }
     UE3_TRY_ASSIGN(std::vector<Property> * cp, k_.props(conv));
     *cp = {
         prop("m_StartingList", arrayValue(std::move(starts))),
@@ -243,10 +258,17 @@ private:
       }
       cp->push_back(prop("m_aSpeakerList", arrayValue(std::move(tags))));
     }
-    cp->push_back(prop("m_aMaleFaceSets", std::move(male)));
-    cp->push_back(prop("m_aFemaleFaceSets", std::move(female)));
-    cp->push_back(prop("MatineeSequence", objectValue(nodeSeq)));
-    cp->push_back(prop("m_pNonSpeakerFaceFXSet", objectValue(non)));
+    if (spoken) {
+      cp->push_back(prop("m_aMaleSoundObjects", std::move(maleSounds)));
+      cp->push_back(prop("m_aFemaleSoundObjects", std::move(femaleSounds)));
+      cp->push_back(prop("MatineeSequence", objectValue(nodeSeq)));
+    }
+    else {
+      cp->push_back(prop("m_aMaleFaceSets", std::move(male)));
+      cp->push_back(prop("m_aFemaleFaceSets", std::move(female)));
+      cp->push_back(prop("MatineeSequence", objectValue(nodeSeq)));
+      cp->push_back(prop("m_pNonSpeakerFaceFXSet", objectValue(non)));
+    }
     cp->push_back(prop("m_nResRefID", intValue(spec_.resRefId)));
 
     // A silent node never fires, so it has no Kismet, as vanilla's have none.
@@ -626,6 +648,7 @@ private:
 
   const ConversationSpec &spec_;
   const ConversationProbe *probe_;
+  const ConversationAudio *audio_;
   const Package &tpl_;
   Schemas &schemas_;
   PackageBuilder package_;
@@ -637,9 +660,10 @@ private:
 
 Result<ConversationEdits> writeConversation(const ConversationSpec &spec, const Package &host,
                                             const Package &templatePackage, Schemas &schemas,
-                                            const ConversationProbe *probe)
+                                            const ConversationProbe *probe,
+                                            const ConversationAudio *audio)
 {
-  return Writer(spec, host, templatePackage, schemas, probe).run();
+  return Writer(spec, host, templatePackage, schemas, probe, audio).run();
 }
 
 } // namespace melevel::app

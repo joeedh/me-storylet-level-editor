@@ -9,6 +9,7 @@ melevel_library(app
     export_reader.cc
     json.cc
     mod_strings.cc
+    voice_audio.cc
     voice_camera.cc
     voice_speakers.cc
   DEPS

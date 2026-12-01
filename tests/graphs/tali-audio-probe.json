@@ -1,0 +1,30 @@
+{
+ "version": 2,
+ "conversations": {
+  "taliaudio_D.taliaudio_dlg": {
+   "nodes": {
+    "9002051": {
+     "soundEvents": [
+      "norhen_tali_relationship2_d_D.Audio.VO_599834_m_Play",
+      "norhen_tali_relationship2_d_D.Audio.VO_599834_f_Play"
+     ]
+    },
+    "9002052": {
+     "audio": "../../build/baselines/tali-audio/vanilla.wem"
+    },
+    "9002053": {
+     "audio": "../../build/baselines/tali-audio/vorbis.wem"
+    },
+    "9002054": {
+     "audio": "../../build/baselines/tali-audio/pcm.wav"
+    },
+    "9002056": {
+     "audio": "../../build/baselines/tali-audio/vanilla.wem"
+    }
+   },
+   "externalText": [
+    599834
+   ]
+  }
+ }
+}

@@ -1,0 +1,268 @@
+{
+ "version": 3,
+ "levels": [
+  {
+   "level": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc",
+   "conversations": [
+    {
+     "game": "le3",
+     "package": "taliaudio_D",
+     "name": "taliaudio_dlg",
+     "resRefId": 90015,
+     "host": {
+      "level": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc",
+      "template": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering_LOC_INT.pcc",
+      "conversation": "norhen_tali_relationship2_d_D.norhen_tali_relationship2_d_dlg",
+      "sequence": "Tali",
+      "after": 847,
+      "afterOutput": "False",
+      "beforeStart": false,
+      "startLike": "norhen_tali_relationship2_d_dlg",
+      "stage": "copy"
+     },
+     "conditional": 9004,
+     "played": 30057,
+     "diagnostics": {
+      "out": 30050,
+      "failed": 30051,
+      "preloadDone": 30052
+     },
+     "speakers": [
+      {
+       "tag": "melevel_audio_voice",
+       "binding": "voice",
+       "name": 61250180
+      }
+     ],
+     "starts": [
+      0
+     ],
+     "silent": 61250199,
+     "entries": [
+      {
+       "id": 9002051,
+       "speaker": -1,
+       "listener": -2,
+       "text": 599834,
+       "seconds": 4,
+       "skippable": true,
+       "check": null,
+       "sets": 30024,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 0,
+         "paraphrase": 61250199,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        }
+       ]
+      },
+      {
+       "id": 9002052,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250182,
+       "seconds": 6,
+       "skippable": true,
+       "check": null,
+       "sets": 30026,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 1,
+         "paraphrase": 61250199,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        }
+       ]
+      },
+      {
+       "id": 9002053,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250184,
+       "seconds": 5,
+       "skippable": true,
+       "check": null,
+       "sets": 30028,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 2,
+         "paraphrase": 61250199,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        }
+       ]
+      },
+      {
+       "id": 9002054,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250186,
+       "seconds": 5,
+       "skippable": true,
+       "check": null,
+       "sets": 30030,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 3,
+         "paraphrase": 61250199,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        }
+       ]
+      },
+      {
+       "id": 9002055,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250188,
+       "seconds": 5,
+       "skippable": true,
+       "check": null,
+       "sets": 30032,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 4,
+         "paraphrase": 61250199,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        }
+       ]
+      },
+      {
+       "id": 9002056,
+       "speaker": 0,
+       "listener": -2,
+       "text": 61250190,
+       "seconds": 6,
+       "skippable": true,
+       "check": null,
+       "sets": 30034,
+       "transition": null,
+       "replies": []
+      }
+     ],
+     "replies": [
+      {
+       "id": 9002151,
+       "type": "REPLY_STANDARD",
+       "text": 61250181,
+       "seconds": 3,
+       "check": null,
+       "sets": 30025,
+       "transition": null,
+       "entries": [
+        1
+       ]
+      },
+      {
+       "id": 9002152,
+       "type": "REPLY_STANDARD",
+       "text": 61250183,
+       "seconds": 3,
+       "check": null,
+       "sets": 30027,
+       "transition": null,
+       "entries": [
+        2
+       ]
+      },
+      {
+       "id": 9002153,
+       "type": "REPLY_STANDARD",
+       "text": 61250185,
+       "seconds": 3,
+       "check": null,
+       "sets": 30029,
+       "transition": null,
+       "entries": [
+        3
+       ]
+      },
+      {
+       "id": 9002154,
+       "type": "REPLY_STANDARD",
+       "text": 61250187,
+       "seconds": 3,
+       "check": null,
+       "sets": 30031,
+       "transition": null,
+       "entries": [
+        4
+       ]
+      },
+      {
+       "id": 9002155,
+       "type": "REPLY_STANDARD",
+       "text": 61250189,
+       "seconds": 3,
+       "check": null,
+       "sets": 30033,
+       "transition": null,
+       "entries": [
+        5
+       ]
+      }
+     ],
+     "strings": [
+      {
+       "id": 61250180,
+       "text": "Melevel Voice",
+       "female": null
+      },
+      {
+       "id": 61250181,
+       "text": "Shepard, after line 1.",
+       "female": null
+      },
+      {
+       "id": 61250182,
+       "text": "Line 2: a vanilla recording of Tali, played through melevel's bank.",
+       "female": null
+      },
+      {
+       "id": 61250183,
+       "text": "Shepard, after line 2.",
+       "female": null
+      },
+      {
+       "id": 61250184,
+       "text": "Line 3: speech converted by Wwise 2026, to Vorbis.",
+       "female": null
+      },
+      {
+       "id": 61250185,
+       "text": "Shepard, after line 3.",
+       "female": null
+      },
+      {
+       "id": 61250186,
+       "text": "Line 4: speech as plain PCM, written by melevel.",
+       "female": null
+      },
+      {
+       "id": 61250187,
+       "text": "Shepard, after line 4.",
+       "female": null
+      },
+      {
+       "id": 61250188,
+       "text": "Line 5: no audio, in a conversation that has some.",
+       "female": null
+      },
+      {
+       "id": 61250189,
+       "text": "Shepard, after line 5.",
+       "female": null
+      },
+      {
+       "id": 61250190,
+       "text": "Line 6: the voice, playing line 2's recording. The end.",
+       "female": null
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
