@@ -35,12 +35,22 @@
  *    completes;
  *  - `switchCamera` (entries and replies): a stage camera's name, keyed at 0 on a
  *    `BioEvtSysTrackSwitchCamera` track in the node's "Conversation" group;
- *  - `audio` (entries): the line's spoken audio, a WAV of 16-bit mono PCM or a WEM,
- *    relative to the probe file (`app/voice_audio.h`). A vanilla line's audio is reused
- *    by cutting its WEM from the game's AFC: importing vanilla's events left the line
- *    silent in game (`docs/debugging.md`).
+ *  - `audio` (entries and replies): the line's spoken audio, a WAV of 16-bit mono PCM or
+ *    a WEM, relative to the probe file (`app/voice_audio.h`): one file for both genders of
+ *    Shepard, or `{"male": <file>, "female": <file>}`. A vanilla line's audio is reused by
+ *    cutting its WEM from the game's AFC: importing vanilla's events left the line silent
+ *    in game (`docs/debugging.md`).
+ *
+ * A conversation's `reverseSoundObjects`, for a test only, writes its sound objects in
+ * reverse (`docs/plans/2026-12-13-shepard-audio.md`).
  */
 namespace melevel::app {
+
+/** A line's recordings: one for both genders, or a female one too. */
+struct AudioFiles {
+  std::string male;
+  std::optional<std::string> female;
+};
 
 struct NodeProbe {
   std::optional<bool> nonTextLine;
@@ -48,7 +58,7 @@ struct NodeProbe {
   bool voTrack = true;
   std::optional<int32_t> completedSets;
   std::optional<std::string> switchCamera;
-  std::optional<std::string> audio;
+  std::optional<AudioFiles> audio;
 
   /** The settings that differ from a plain build, as `key=value`, for reports. */
   std::vector<std::string> describe() const;
@@ -63,6 +73,8 @@ struct ConversationProbe {
   std::set<int32_t> externalText;
   /** Voice speakers' locations, by tag. */
   std::map<std::string, std::array<float, 3>> locations;
+  /** The sound objects in reverse order, to tell lookup by position from by name. */
+  bool reverseSoundObjects = false;
 };
 
 /** The tag whose face sets speaker `tag` takes: its own unless the probe says. */

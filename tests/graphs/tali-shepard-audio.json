@@ -1,0 +1,346 @@
+{
+ "version": 3,
+ "levels": [
+  {
+   "level": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc",
+   "conversations": [
+    {
+     "game": "le3",
+     "package": "talishep_D",
+     "name": "talishep_dlg",
+     "resRefId": 90014,
+     "host": {
+      "level": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc",
+      "template": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering_LOC_INT.pcc",
+      "conversation": "norhen_tali_relationship2_d_D.norhen_tali_relationship2_d_dlg",
+      "sequence": "Tali",
+      "after": 847,
+      "afterOutput": "False",
+      "beforeStart": false,
+      "startLike": "norhen_tali_relationship2_d_dlg",
+      "stage": "copy"
+     },
+     "conditional": 9004,
+     "played": 30057,
+     "diagnostics": {
+      "out": 30050,
+      "failed": 30051,
+      "preloadDone": 30052
+     },
+     "speakers": [],
+     "starts": [
+      0
+     ],
+     "silent": 61250199,
+     "entries": [
+      {
+       "id": 9002061,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250152,
+       "seconds": 5,
+       "skippable": true,
+       "check": null,
+       "sets": 30024,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 0,
+         "paraphrase": 61250150,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        },
+        {
+         "reply": 1,
+         "paraphrase": 61250151,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        }
+       ]
+      },
+      {
+       "id": 9002062,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250155,
+       "seconds": 5,
+       "skippable": true,
+       "check": null,
+       "sets": 30027,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 2,
+         "paraphrase": 61250199,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        }
+       ]
+      },
+      {
+       "id": 9002063,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250157,
+       "seconds": 5,
+       "skippable": true,
+       "check": null,
+       "sets": 30029,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 3,
+         "paraphrase": 61250199,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        }
+       ]
+      },
+      {
+       "id": 9002064,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250159,
+       "seconds": 5,
+       "skippable": true,
+       "check": null,
+       "sets": 30031,
+       "transition": null,
+       "replies": []
+      }
+     ],
+     "replies": [
+      {
+       "id": 9002161,
+       "type": "REPLY_STANDARD",
+       "text": 61250153,
+       "seconds": 3,
+       "check": null,
+       "sets": 30025,
+       "transition": null,
+       "entries": [
+        1
+       ]
+      },
+      {
+       "id": 9002162,
+       "type": "REPLY_STANDARD",
+       "text": 61250154,
+       "seconds": 3,
+       "check": null,
+       "sets": 30026,
+       "transition": null,
+       "entries": [
+        1
+       ]
+      },
+      {
+       "id": 9002163,
+       "type": "REPLY_STANDARD",
+       "text": 61250156,
+       "seconds": 3,
+       "check": null,
+       "sets": 30028,
+       "transition": null,
+       "entries": [
+        2
+       ]
+      },
+      {
+       "id": 9002164,
+       "type": "REPLY_STANDARD",
+       "text": 61250158,
+       "seconds": 3,
+       "check": null,
+       "sets": 30030,
+       "transition": null,
+       "entries": [
+        3
+       ]
+      }
+     ],
+     "strings": [
+      {
+       "id": 61250150,
+       "text": "First reply",
+       "female": null
+      },
+      {
+       "id": 61250151,
+       "text": "Second reply",
+       "female": null
+      },
+      {
+       "id": 61250152,
+       "text": "Line 1: Tali, one recording for both Shepards. Choose either reply.",
+       "female": null
+      },
+      {
+       "id": 61250155,
+       "text": "Line 3: Tali, before a reply with no wheel.",
+       "female": null
+      },
+      {
+       "id": 61250157,
+       "text": "Line 5: Tali, before a Shepard line with no audio.",
+       "female": null
+      },
+      {
+       "id": 61250159,
+       "text": "Line 7: Tali, a recording for each Shepard; the female one is much longer. The end.",
+       "female": null
+      },
+      {
+       "id": 61250153,
+       "text": "Line 2: Shepard's first reply, a recording for each Shepard.",
+       "female": null
+      },
+      {
+       "id": 61250154,
+       "text": "Line 2: Shepard's second reply, a recording for each Shepard.",
+       "female": null
+      },
+      {
+       "id": 61250156,
+       "text": "Line 4: Shepard, with no wheel, one recording for both.",
+       "female": null
+      },
+      {
+       "id": 61250158,
+       "text": "Line 6: Shepard, with no audio.",
+       "female": null
+      }
+     ]
+    },
+    {
+     "game": "le3",
+     "package": "talishepb_D",
+     "name": "talishepb_dlg",
+     "resRefId": 90013,
+     "host": {
+      "level": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering.pcc",
+      "template": "DLC/DLC_EXP_Pack001/CookedPCConsole/BioD_Nor_405Engineering_LOC_INT.pcc",
+      "conversation": "norhen_tali_relationship2_d_D.norhen_tali_relationship2_d_dlg",
+      "sequence": "Tali",
+      "after": 847,
+      "afterOutput": "False",
+      "beforeStart": false,
+      "startLike": "norhen_tali_relationship2_d_dlg",
+      "stage": "copy"
+     },
+     "conditional": 9003,
+     "played": 30046,
+     "diagnostics": {
+      "out": 30059,
+      "failed": 30060,
+      "preloadDone": 30061
+     },
+     "speakers": [],
+     "starts": [
+      0
+     ],
+     "silent": 61250199,
+     "entries": [
+      {
+       "id": 9002071,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250160,
+       "seconds": 5,
+       "skippable": true,
+       "check": null,
+       "sets": 30032,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 0,
+         "paraphrase": 61250199,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        }
+       ]
+      },
+      {
+       "id": 9002072,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250162,
+       "seconds": 5,
+       "skippable": true,
+       "check": null,
+       "sets": 30034,
+       "transition": null,
+       "replies": [
+        {
+         "reply": 1,
+         "paraphrase": 61250199,
+         "category": "REPLY_CATEGORY_DEFAULT"
+        }
+       ]
+      },
+      {
+       "id": 9002073,
+       "speaker": -1,
+       "listener": -2,
+       "text": 61250164,
+       "seconds": 5,
+       "skippable": true,
+       "check": null,
+       "sets": 30036,
+       "transition": null,
+       "replies": []
+      }
+     ],
+     "replies": [
+      {
+       "id": 9002171,
+       "type": "REPLY_STANDARD",
+       "text": 61250161,
+       "seconds": 3,
+       "check": null,
+       "sets": 30033,
+       "transition": null,
+       "entries": [
+        1
+       ]
+      },
+      {
+       "id": 9002172,
+       "type": "REPLY_STANDARD",
+       "text": 61250163,
+       "seconds": 3,
+       "check": null,
+       "sets": 30035,
+       "transition": null,
+       "entries": [
+        2
+       ]
+      }
+     ],
+     "strings": [
+      {
+       "id": 61250160,
+       "text": "Conversation B, line 1. Its sound objects are in reverse order.",
+       "female": null
+      },
+      {
+       "id": 61250162,
+       "text": "Conversation B, line 2.",
+       "female": null
+      },
+      {
+       "id": 61250164,
+       "text": "Conversation B, line 3. The end.",
+       "female": null
+      },
+      {
+       "id": 61250161,
+       "text": "Shepard, after B line 1.",
+       "female": null
+      },
+      {
+       "id": 61250163,
+       "text": "Shepard, after B line 2.",
+       "female": null
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

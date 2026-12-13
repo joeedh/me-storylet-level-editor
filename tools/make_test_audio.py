@@ -1,4 +1,5 @@
-"""Makes the audio for tests/graphs/tali-audio.json (docs/plans/2026-11-30-voice-audio.md).
+"""Makes the audio for tests/graphs/tali-audio.json (docs/plans/2026-11-30-voice-audio.md)
+and tali-shepard-audio.json (docs/plans/2026-12-13-shepard-audio.md).
 
 Writes into --out (build/baselines/tali-audio by default), which stays out of git, since
 one file is cut from the game's own audio:
@@ -8,6 +9,8 @@ one file is cut from the game's own audio:
 - vorbis.wav and vorbis.wem: a line of Windows text-to-speech, converted by Wwise 2026's
   WwiseConsole (Vorbis Quality High). The `hash` chunk is left in; melevel strips it.
 - pcm.wav: another line of speech, which melevel writes as a PCM WEM.
+- shepard/*.wav: the Shepard test's lines, Shepard's in Windows' male voice for a male
+  Shepard and its female voice for a female one, each saying its line and gender.
 
 Needs Windows (System.Speech, through PowerShell), the game (--game) and Wwise (--wwise, or
 WWISEROOT).
@@ -23,16 +26,39 @@ import sys
 VANILLA_AFC = "BioGame/CookedPCConsole/norhen_tali_relationship2_d_d_Int.afc"
 VANILLA_AT, VANILLA_SIZE = 802923, 16003
 
+MALE, FEMALE = "Microsoft David Desktop", "Microsoft Zira Desktop"
+
 SPEECH = {
-    "vorbis": "Line three. This voice was converted by Wwise twenty twenty six, to Vorbis.",
-    "pcm": "Line four. This voice is plain PCM, written by melevel.",
+    "vorbis": (None, "Line three. This voice was converted by Wwise twenty twenty six, to "
+                       "Vorbis."),
+    "pcm": (None, "Line four. This voice is plain PCM, written by melevel."),
+    # The Shepard test: Tali in the female voice; Shepard in the voice of each gender.
+    "shepard/tali1": (FEMALE, "Line one. Tali, one recording for both Shepards. Choose "
+                              "either reply."),
+    "shepard/r1_m": (MALE, "Line two. Male Shepard, first reply."),
+    "shepard/r1_f": (FEMALE, "Line two. Female Shepard, first reply. This one is a little "
+                             "longer."),
+    "shepard/r2_m": (MALE, "Line two. Male Shepard, second reply."),
+    "shepard/r2_f": (FEMALE, "Line two. Female Shepard, second reply."),
+    "shepard/tali3": (FEMALE, "Line three. Tali, before a reply with no wheel."),
+    "shepard/shep4": (MALE, "Line four. Shepard, with no wheel. One recording for both."),
+    "shepard/tali5": (FEMALE, "Line five. Tali, before a Shepard line with no audio."),
+    "shepard/tali7_m": (FEMALE, "Line seven. Tali, speaking to male Shepard."),
+    "shepard/tali7_f": (FEMALE, "Line seven. Tali, speaking to female Shepard. This "
+                                "recording is much longer than the male one, so it would be "
+                                "cut short if the line were timed by the male recording. The "
+                                "end."),
+    "shepard/b1": (FEMALE, "Conversation B, line one."),
+    "shepard/b2": (FEMALE, "Conversation B, line two."),
+    "shepard/b3": (FEMALE, "Conversation B, line three. The end."),
 }
 
 
-def speak(text, path):
+def speak(voice, text, path):
     script = (
         "Add-Type -AssemblyName System.Speech; "
         "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+        + (f"$s.SelectVoice('{voice}'); " if voice else "") +
         "$f = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(44100, "
         "[System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, "
         "[System.Speech.AudioFormat.AudioChannel]::Mono); "
@@ -58,8 +84,9 @@ def main():
     with open(os.path.join(out, "vanilla.wem"), "wb") as f:
         f.write(wem)
 
-    for name, text in SPEECH.items():
-        speak(text, os.path.join(out, name + ".wav"))
+    os.makedirs(os.path.join(out, "shepard"), exist_ok=True)
+    for name, (voice, text) in SPEECH.items():
+        speak(voice, text, os.path.join(out, name + ".wav"))
 
     if not args.wwise:
         sys.exit("no Wwise: give --wwise or set WWISEROOT")

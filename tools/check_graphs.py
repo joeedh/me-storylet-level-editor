@@ -80,7 +80,9 @@ def main():
                     listed = {p.split(":")[0] for p in got.get(name, [])}
                     if listed != ({f"node {n}" for n, s in conv.get("nodes", {}).items() if s} |
                                   {f"speaker {t}" for t in conv.get("faceSetsFrom", {})} |
-                                  {f"string {i}" for i in conv.get("externalText", [])}):
+                                  {f"string {i}" for i in conv.get("externalText", [])} |
+                                  ({"reverseSoundObjects"}
+                                   if conv.get("reverseSoundObjects") else set())):
                         problems.append(f"{name}: the output doesn't list the probe's "
                                         "settings")
         if not problems and "sameAsSpec" in case:

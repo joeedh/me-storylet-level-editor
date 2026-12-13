@@ -36,9 +36,9 @@ std::string eventName(int32_t strRef, char gender)
   return "VO_" + std::to_string(strRef) + "_" + gender + "_Play";
 }
 
-std::string streamName(const ConversationSpec &spec, int32_t strRef)
+std::string streamName(const ConversationSpec &spec, int32_t strRef, char gender)
 {
-  return spec.name + "_" + std::to_string(strRef) + "_wav";
+  return spec.name + "_" + std::to_string(strRef) + "_" + gender + "_wav";
 }
 
 std::vector<uint8_t> bulk(uint32_t flags, std::span<const uint8_t> payload, uint32_t size,
@@ -99,40 +99,90 @@ Result<std::span<const uint8_t>> bankBytes(ExportReader &r, ObjectIndex bank)
   return binary.subspan(kBulkHeader);
 }
 
-/** The mixer most of a bank's sounds hang from, and one of its sounds. */
-Result<std::pair<uint32_t, ww::HircObject>> lineMixer(const ww::Bank &bank)
+/** Whose sounds a mixer holds: an NPC's, or male or female Shepard's. */
+enum MixerKind { kNpcMixer = 0, kPlayerMaleMixer = 1, kPlayerFemaleMixer = 2 };
+const char *const kMixerKinds[3] = {"an NPC's", "player_m", "player_f"};
+
+/** The kind of mixer a line's sound for `gender` goes under. */
+int mixerKind(const LineAudio &l, int gender)
 {
-  std::map<uint32_t, int> parents;
+  return l.reply ? kPlayerMaleMixer + gender : kNpcMixer;
+}
+
+/**
+ * The template bank's mixer for each kind of sound (0 if it has none), and one of that
+ * mixer's sounds of that kind, to model ours on. A sound's kind is its stream's speaker,
+ * the second field of the stream's name (`en-us,player_m,<conversation>,<line>`).
+ */
+struct Mixers {
+  uint32_t mixer[3] = {};
+  ww::HircObject sample[3];
+};
+
+Result<Mixers> templateMixers(const Package &tpl, Schemas &schemas, const ww::Bank &bank)
+{
+  ExportReader r(tpl, schemas);
+  std::map<uint32_t, std::string> speakers;
+  for (size_t i = 0; i < tpl.exports.size(); i++) {
+    ObjectIndex at = ObjectIndex(i + 1);
+    if (tpl.className(tpl.exports[i].classIndex) != "WwiseStream") {
+      continue;
+    }
+    const Property *id = r.find(at, "Id");
+    std::string name = tpl.objectPath(at);
+    name = name.substr(name.rfind('.') + 1);
+    size_t comma = name.find(',');
+    if (id && comma != std::string::npos) {
+      size_t end = name.find(',', comma + 1);
+      speakers[uint32_t(id->value.i)] = name.substr(comma + 1, end - comma - 1);
+    }
+  }
+  auto kindOf = [&](const ww::SoundFields &f) {
+    auto it = speakers.find(f.source);
+    std::string speaker = it == speakers.end() ? "" : lowerAscii(it->second);
+    return speaker == "player_m" ? kPlayerMaleMixer
+           : speaker == "player_f" ? kPlayerFemaleMixer
+                                   : kNpcMixer;
+  };
+  std::map<uint32_t, int> counts[3];
   for (const ww::HircObject &o : bank.objects) {
     if (o.type == ww::HircType::Sound) {
       UE3_TRY_ASSIGN(ww::SoundFields f, ww::readSound(o));
-      parents[f.parent]++;
+      counts[kindOf(f)][f.parent]++;
     }
   }
-  if (parents.empty()) {
-    return Error("the template's bank has no sounds");
-  }
-  uint32_t mixer = std::max_element(parents.begin(), parents.end(), [](auto &a, auto &b) {
+  Mixers out;
+  for (int k = 0; k < 3; k++) {
+    if (counts[k].empty()) {
+      continue;
+    }
+    out.mixer[k] = std::max_element(counts[k].begin(), counts[k].end(), [](auto &a, auto &b) {
                      return a.second < b.second;
                    })->first;
-  for (const ww::HircObject &o : bank.objects) {
-    if (o.type == ww::HircType::Sound && ww::readSound(o).value().parent == mixer) {
-      return std::pair{mixer, o};
+    for (const ww::HircObject &o : bank.objects) {
+      if (o.type == ww::HircType::Sound) {
+        ww::SoundFields f = ww::readSound(o).value();
+        if (f.parent == out.mixer[k] && kindOf(f) == k) {
+          out.sample[k] = o;
+          break;
+        }
+      }
     }
   }
-  return Error("unreachable");
+  return out;
 }
 
-/** Each new line's object ids. */
+/** Each new line's object ids; the female source is the male's without a female recording. */
 struct LineIds {
-  uint32_t source = 0;
+  uint32_t source[2] = {};
   uint32_t sound[2] = {}, action[2] = {}, event[2] = {};
 };
 
 LineIds lineIds(const ConversationSpec &spec, const LineAudio &l)
 {
   LineIds ids;
-  ids.source = ww::id(streamName(spec, l.strRef));
+  ids.source[0] = ww::id(streamName(spec, l.strRef, 'm'));
+  ids.source[1] = l.female ? ww::id(streamName(spec, l.strRef, 'f')) : ids.source[0];
   const char genders[2] = {'m', 'f'};
   for (int g = 0; g < 2; g++) {
     std::string stem = audioBankName(spec) + "/" + std::to_string(l.strRef) + "_" + genders[g];
@@ -143,17 +193,14 @@ LineIds lineIds(const ConversationSpec &spec, const LineAudio &l)
   return ids;
 }
 
-/** The bank for `lines` (each with new audio), from the template's. */
-Result<ww::Bank> buildBank(const ww::Bank &tpl, const ConversationSpec &spec,
-                           const std::vector<const LineAudio *> &lines)
+/** The bank for `lines`, from the template's. */
+Result<ww::Bank> buildBank(const ww::Bank &tpl, const Mixers &mixers,
+                           const ConversationSpec &spec, const std::vector<LineAudio> &lines)
 {
-  UE3_TRY_ASSIGN(auto mixerAndSound, lineMixer(tpl));
-  auto [mixer, sampleSound] = mixerAndSound;
-  UE3_TRY_ASSIGN(ww::SoundFields sample, ww::readSound(sampleSound));
   uint32_t bankId = ww::id(audioBankName(spec));
-
-  std::set<uint32_t> removed;
+  std::set<uint32_t> removed, template_;
   for (const ww::HircObject &o : tpl.objects) {
+    template_.insert(o.id);
     if (o.type == ww::HircType::Sound || o.type == ww::HircType::Action ||
         o.type == ww::HircType::Event) {
       removed.insert(o.id);
@@ -162,18 +209,22 @@ Result<ww::Bank> buildBank(const ww::Bank &tpl, const ConversationSpec &spec,
   ww::Bank out;
   out.chunks = tpl.chunks;
   out.setBankId(bankId);
-  std::vector<uint32_t> ours;
-  std::vector<ww::HircObject> sounds;
-  for (const LineAudio *l : lines) {
-    LineIds ids = lineIds(spec, *l);
+  // Our sounds, by the mixer they go under.
+  std::map<uint32_t, std::vector<ww::HircObject>> sounds;
+  for (const LineAudio &l : lines) {
+    LineIds ids = lineIds(spec, l);
     for (int g = 0; g < 2; g++) {
-      ww::SoundFields f = sample;
-      f.plugin = l->info.plugin;
-      f.source = ids.source;
-      UE3_TRY_ASSIGN(ww::HircObject s, ww::withSound(sampleSound, f));
+      int kind = mixerKind(l, g);
+      if (!mixers.mixer[kind]) {
+        return Error("node " + std::to_string(l.node) + ": the template's bank has no mixer " +
+                     "for " + kMixerKinds[kind] + " lines to go under");
+      }
+      UE3_TRY_ASSIGN(ww::SoundFields f, ww::readSound(mixers.sample[kind]));
+      f.plugin = l.of(g).info.plugin;
+      f.source = ids.source[g];
+      UE3_TRY_ASSIGN(ww::HircObject s, ww::withSound(mixers.sample[kind], f));
       s.id = ids.sound[g];
-      sounds.push_back(std::move(s));
-      ours.push_back(ids.sound[g]);
+      sounds[mixers.mixer[kind]].push_back(std::move(s));
     }
   }
   // Children before their parents, as vanilla's banks have them.
@@ -192,31 +243,93 @@ Result<ww::Bank> buildBank(const ww::Bank &tpl, const ConversationSpec &spec,
         keep.push_back(id);
       }
     }
-    if (o.id == mixer) {
-      out.objects.insert(out.objects.end(), sounds.begin(), sounds.end());
-      keep.insert(keep.end(), ours.begin(), ours.end());
+    auto ours = sounds.find(o.id);
+    if (ours != sounds.end()) {
+      for (const ww::HircObject &s : ours->second) {
+        out.objects.push_back(s);
+        keep.push_back(s.id);
+      }
+      sounds.erase(ours);
     }
     UE3_TRY_ASSIGN(ww::HircObject m, ww::withChildren(o, keep));
     out.objects.push_back(std::move(m));
   }
-  for (const LineAudio *l : lines) {
-    LineIds ids = lineIds(spec, *l);
+  if (!sounds.empty()) {
+    return Error("the template's sounds hang from " + std::to_string(sounds.begin()->first) +
+                 ", which isn't an actor-mixer in its bank");
+  }
+  for (const LineAudio &l : lines) {
+    LineIds ids = lineIds(spec, l);
     for (int g = 0; g < 2; g++) {
       out.objects.push_back(ww::playAction(ids.action[g], {ids.sound[g], bankId}));
       out.objects.push_back(ww::event(ids.event[g], {ids.action[g]}));
     }
   }
-  // Every id once: ours mustn't meet the template's.
+  // Every id once, and none of ours the template's: its bank may be loaded with ours.
   std::set<uint32_t> seen;
   for (const ww::HircObject &o : out.objects) {
     if (!seen.insert(o.id).second) {
       return Error("the bank would hold object id " + std::to_string(o.id) + " twice");
     }
   }
+  for (const LineAudio &l : lines) {
+    LineIds ids = lineIds(spec, l);
+    for (uint32_t id : {ids.sound[0], ids.sound[1], ids.action[0], ids.action[1],
+                        ids.event[0], ids.event[1]}) {
+      if (template_.count(id)) {
+        return Error("node " + std::to_string(l.node) + ": object id " + std::to_string(id) +
+                     " is already in the template's bank");
+      }
+    }
+  }
   return out;
 }
 
+/** A recording from `file`: a WAV written as a PCM WEM, or a WEM less its `hash` chunk. */
+Result<Recording> readRecording(const std::filesystem::path &file, const std::string &what)
+{
+  UE3_TRY_ASSIGN(std::vector<uint8_t> bytes, readFile(file));
+  std::string ext = lowerAscii(file.extension().string());
+  Recording out;
+  if (ext == ".wav") {
+    auto pcm = ww::readWav(bytes);
+    if (!pcm.ok()) {
+      return Error(pcm.error().message()).within(what);
+    }
+    UE3_TRY_ASSIGN(out.wem, ww::pcmWem(pcm.value()));
+  }
+  else if (ext == ".wem") {
+    UE3_TRY_ASSIGN(out.wem, ww::withoutHash(bytes));
+  }
+  else {
+    return Error(what + "'s audio is neither a .wav nor a .wem");
+  }
+  auto info = ww::readWem(out.wem);
+  if (!info.ok()) {
+    return Error(info.error().message()).within(what);
+  }
+  out.info = info.value();
+  return out;
+}
+
+/** The template conversation's bank, read, and its mixers. */
+Result<std::pair<ww::Bank, Mixers>> readTemplate(const Package &tpl, Schemas &schemas,
+                                                 const ConversationSpec &spec)
+{
+  ExportReader r(tpl, schemas);
+  UE3_TRY_ASSIGN(ObjectIndex at, templateBank(tpl, spec));
+  UE3_TRY_ASSIGN(std::span<const uint8_t> bytes, bankBytes(r, at));
+  UE3_TRY_ASSIGN(ww::Bank bank, ww::readBank(bytes));
+  UE3_TRY_ASSIGN(Mixers mixers, templateMixers(tpl, schemas, bank));
+  return std::pair{std::move(bank), std::move(mixers)};
+}
+
 } // namespace
+
+double LineAudio::seconds() const
+{
+  return std::max(male.info.seconds(), female ? female->info.seconds() : 0.0);
+}
 
 std::string audioBankName(const ConversationSpec &spec) { return spec.name + "_vo"; }
 
@@ -224,44 +337,54 @@ Result<std::vector<LineAudio>> readLineAudio(const ConversationSpec &spec,
                                              const ConversationProbe *probe,
                                              const std::filesystem::path &probeFolder)
 {
-  std::vector<LineAudio> out;
-  std::set<int32_t> strRefs;
+  // Every string a node shows: the engine finds a line's event by its string id.
+  std::map<int32_t, int> shown;
   for (const EntrySpec &e : spec.entries) {
-    const NodeProbe &n = probeOf(probe, e.id);
-    if (e.silent || !n.audio) {
-      continue;
+    shown[e.silent ? 0 : e.text]++;
+  }
+  for (const ReplySpec &r : spec.replies) {
+    shown[r.silent ? 0 : r.text]++;
+  }
+  std::vector<LineAudio> out;
+  auto add = [&](int32_t node, int32_t text, bool silent, bool reply,
+                 int32_t speaker) -> Status {
+    const NodeProbe &n = probeOf(probe, node);
+    if (silent || !n.audio) {
+      return Status();
+    }
+    std::string what = "node " + std::to_string(node);
+    if (shown[text] > 1) {
+      return Error(what + " has audio, but another node shows its string " +
+                   std::to_string(text) + ", and would play it too");
+    }
+    if (probe && probe->externalText.count(text)) {
+      return Error(what + " has audio, but its string " + std::to_string(text) +
+                   " is external: vanilla's line has events of that name");
     }
     LineAudio l;
-    l.node = e.id;
-    l.strRef = e.text;
-    std::string what = "node " + std::to_string(e.id);
-    std::filesystem::path file = probeFolder / std::filesystem::path(*n.audio);
-    UE3_TRY_ASSIGN(std::vector<uint8_t> bytes, readFile(file));
-    std::string ext = lowerAscii(file.extension().string());
-    if (ext == ".wav") {
-      auto pcm = ww::readWav(bytes);
-      if (!pcm.ok()) {
-        return Error(pcm.error().message()).within(what);
-      }
-      UE3_TRY_ASSIGN(l.wem, ww::pcmWem(pcm.value()));
-    }
-    else if (ext == ".wem") {
-      UE3_TRY_ASSIGN(l.wem, ww::withoutHash(bytes));
-    }
-    else {
-      return Error(what + "'s audio is neither a .wav nor a .wem");
-    }
-    auto info = ww::readWem(l.wem);
-    if (!info.ok()) {
-      return Error(info.error().message()).within(what);
-    }
-    l.info = info.value();
-    l.seconds = l.info.seconds();
-    if (!strRefs.insert(e.text).second) {
-      return Error(what + " shows string " + std::to_string(e.text) +
-                   " as another line with audio does; each needs its own events");
+    l.node = node;
+    l.strRef = text;
+    l.reply = reply;
+    l.speaker = speaker;
+    UE3_TRY_ASSIGN(l.male, readRecording(probeFolder / n.audio->male, what));
+    if (n.audio->female) {
+      UE3_TRY_ASSIGN(l.female, readRecording(probeFolder / *n.audio->female, what));
     }
     out.push_back(std::move(l));
+    return Status();
+  };
+  for (const ReplySpec &r : spec.replies) {
+    UE3_TRY(add(r.id, r.text, r.silent, true, kPlayerSpeaker));
+  }
+  for (const EntrySpec &e : spec.entries) {
+    UE3_TRY(add(e.id, e.text, e.silent, false, e.speaker));
+  }
+  // Vanilla's order: by speaker index, so Shepard's lines first.
+  std::stable_sort(out.begin(), out.end(), [](const LineAudio &a, const LineAudio &b) {
+    return a.speaker < b.speaker;
+  });
+  if (probe && probe->reverseSoundObjects) {
+    std::reverse(out.begin(), out.end());
   }
   return out;
 }
@@ -271,10 +394,12 @@ ConversationSpec withAudioLengths(const ConversationSpec &spec,
 {
   ConversationSpec out = spec;
   for (const LineAudio &l : lines) {
+    float seconds = float(l.seconds() + kAudioTail);
     for (EntrySpec &e : out.entries) {
-      if (e.id == l.node) {
-        e.seconds = float(l.seconds + kAudioTail);
-      }
+      e.seconds = e.id == l.node && !l.reply ? seconds : e.seconds;
+    }
+    for (ReplySpec &r : out.replies) {
+      r.seconds = r.id == l.node && l.reply ? seconds : r.seconds;
     }
   }
   return out;
@@ -285,8 +410,10 @@ ConversationProbe withAudioProbe(const ConversationProbe *probe,
 {
   ConversationProbe out = probe ? *probe : ConversationProbe{};
   for (const LineAudio &l : lines) {
-    NodeProbe &n = out.nodes[l.node];
-    n.nonTextLine = n.nonTextLine.value_or(false);
+    if (!l.reply) {
+      NodeProbe &n = out.nodes[l.node];
+      n.nonTextLine = n.nonTextLine.value_or(false);
+    }
   }
   return out;
 }
@@ -300,16 +427,9 @@ writeAudio(kismet::KismetBuilder &k, const ConversationSpec &spec,
   if (audio.lines.empty()) {
     return out;
   }
-  std::vector<const LineAudio *> fresh;
-  for (const LineAudio &l : audio.lines) {
-    fresh.push_back(&l);
-  }
-
-  ExportReader r(templatePackage, k.schemas());
-  UE3_TRY_ASSIGN(ObjectIndex tplBank, templateBank(templatePackage, spec));
-  UE3_TRY_ASSIGN(std::span<const uint8_t> tplBytes, bankBytes(r, tplBank));
-  UE3_TRY_ASSIGN(ww::Bank tpl, ww::readBank(tplBytes));
-  UE3_TRY_ASSIGN(ww::Bank bank, buildBank(tpl, spec, fresh));
+  UE3_TRY_ASSIGN(auto tplAndMixers, readTemplate(templatePackage, k.schemas(), spec));
+  UE3_TRY_ASSIGN(ww::Bank bank,
+                 buildBank(tplAndMixers.first, tplAndMixers.second, spec, audio.lines));
 
   UE3_TRY_ASSIGN(ObjectIndex packageClass, k.ensureClass("Package", "Core"));
   UE3_TRY_ASSIGN(ObjectIndex bankClass, k.ensureClass("WwiseBank", "WwiseAudio"));
@@ -329,13 +449,16 @@ writeAudio(kismet::KismetBuilder &k, const ConversationSpec &spec,
   UE3_TRY(b.setBinary(bankAt, bulk(0, bnk, uint32_t(bnk.size()), 0)));
 
   std::vector<ObjectIndex> streams;
-  for (const LineAudio *l : fresh) {
-    std::string name = streamName(spec, l->strRef);
-    ObjectIndex s = k.createExport(b.exactName(name), streamClass, audioPkg, kStreamFlags,
-                                   {prop("Filename", nameValue(b.nameRef(audio.afc))),
-                                    prop("Id", intValue(int32_t(ww::id(name))))});
-    UE3_TRY(b.setBinary(s, bulk(kBulkInOtherFile, {}, uint32_t(l->wem.size()), l->offset)));
-    streams.push_back(s);
+  for (const LineAudio &l : audio.lines) {
+    for (int g = 0; g < (l.female ? 2 : 1); g++) {
+      const Recording &rec = l.of(g);
+      std::string name = streamName(spec, l.strRef, g ? 'f' : 'm');
+      ObjectIndex s = k.createExport(b.exactName(name), streamClass, audioPkg, kStreamFlags,
+                                     {prop("Filename", nameValue(b.nameRef(audio.afc))),
+                                      prop("Id", intValue(int32_t(ww::id(name))))});
+      UE3_TRY(b.setBinary(s, bulk(kBulkInOtherFile, {}, uint32_t(rec.wem.size()), rec.offset)));
+      streams.push_back(s);
+    }
   }
   ByteWriter list;
   list.i32(int32_t(streams.size()));
@@ -353,7 +476,7 @@ writeAudio(kismet::KismetBuilder &k, const ConversationSpec &spec,
           {prop("Relationships", structValue("WwiseRelationships",
                                              {prop("Bank", objectValue(bankAt))})),
            prop("Id", intValue(int32_t(ww::id(name)))),
-           prop("DurationSeconds", floatValue(float(l.seconds))),
+           prop("DurationSeconds", floatValue(float(l.of(g).info.seconds()))),
            prop("IsLocalised", boolValue(true))});
       UE3_TRY(b.setBinary(ev[g], list.data()));
     }
@@ -364,13 +487,16 @@ writeAudio(kismet::KismetBuilder &k, const ConversationSpec &spec,
 
 Result<std::vector<std::string>> checkAudio(const ConversationSpec &spec,
                                             const ConversationAudio &audio,
-                                            const Package &level, Schemas &schemas,
+                                            const Package &level,
+                                            const Package &templatePackage, Schemas &schemas,
                                             const std::vector<uint8_t> &afc)
 {
   std::vector<std::string> problems;
   if (audio.empty()) {
     return problems;
   }
+  UE3_TRY_ASSIGN(auto tplAndMixers, readTemplate(templatePackage, schemas, spec));
+  const Mixers &mixers = tplAndMixers.second;
   auto expect = [&](bool ok, const std::string &what) {
     if (!ok) {
       problems.push_back(what);
@@ -435,8 +561,10 @@ Result<std::vector<std::string>> checkAudio(const ConversationSpec &spec,
       const Property *rel = r.find(ev, "Relationships");
       const Property *relBank = rel ? find(rel->value.props, "Bank") : nullptr;
       expect(relBank && relBank->value.i == bankAt, gw + ": the event's bank");
+      const Recording &rec = l.of(g);
       const Property *d = r.find(ev, "DurationSeconds");
-      expect(d && std::abs(d->value.f - l.seconds) < 1e-3, gw + ": the event's length");
+      expect(d && std::abs(d->value.f - rec.info.seconds()) < 1e-3,
+             gw + ": the event's length");
 
       // The event's streams, then the chain through the bank to this line's.
       UE3_TRY_ASSIGN(std::span<const uint8_t> evBin, r.binary(ev));
@@ -465,7 +593,19 @@ Result<std::vector<std::string>> checkAudio(const ConversationSpec &spec,
         continue;
       }
       ww::SoundFields snd = ww::readSound(*objects[act.value().target]).value();
-      expect(snd.plugin == l.info.plugin, gw + ": the sound's codec");
+      expect(snd.plugin == rec.info.plugin, gw + ": the sound's codec");
+      // Under the mixer for its kind of line, which lists it.
+      uint32_t mixer = mixers.mixer[mixerKind(l, g)];
+      auto parent = objects.find(snd.parent);
+      bool listed = false;
+      if (parent != objects.end() && parent->second->type == ww::HircType::ActorMixer) {
+        auto kids = ww::readChildren(*parent->second);
+        listed = kids.ok() && std::count(kids.value().ids.begin(), kids.value().ids.end(),
+                                         act.value().target) == 1;
+      }
+      expect(mixer && snd.parent == mixer && listed,
+             gw + ": the sound isn't a child of the " + kMixerKinds[mixerKind(l, g)] +
+                 " mixer");
       ObjectIndex stream = 0;
       for (ObjectIndex s : streams) {
         const Property *sid = s > 0 ? r.find(s, "Id") : nullptr;
@@ -482,8 +622,8 @@ Result<std::vector<std::string>> checkAudio(const ConversationSpec &spec,
       ByteReader sr(sBin);
       uint32_t flags = sr.u32(), size = sr.u32(), size2 = sr.u32(), offset = sr.u32();
       bool bytes = !sr.failed() && flags == kBulkInOtherFile && size == size2 &&
-                   size_t(offset) + size <= afc.size() && size == l.wem.size() &&
-                   std::equal(l.wem.begin(), l.wem.end(), afc.begin() + offset);
+                   size_t(offset) + size <= afc.size() && size == rec.wem.size() &&
+                   std::equal(rec.wem.begin(), rec.wem.end(), afc.begin() + offset);
       expect(bytes, gw + ": the stream's bytes in the AFC aren't the line's");
     }
   }

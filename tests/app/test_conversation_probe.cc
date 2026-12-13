@@ -136,14 +136,24 @@ void testRefusals()
   // Silent nodes have no Kismet.
   test_assert(!fitsWith("\"3\": {", "\"2\": {"));
   test_assert(!fitsWith("\"3\": {", "\"4\": {"));
-  // A reply takes only completedSets.
+  // A reply takes only completedSets, switchCamera and audio.
   test_assert(!fitsWith("\"completedSets\": 33", "\"nonTextLine\": true"));
-  test_assert(!fitsWith("\"completedSets\": 33", "\"audio\": \"a.wav\""));
-  // Audio is a file; vanilla's events can't be given (they played nothing in game).
+  test_assert(fitsWith("\"completedSets\": 33", "\"audio\": \"a.wav\""));
+  // Audio is a file, or a male and a female one; vanilla's events can't be given (they
+  // played nothing in game).
   const std::string one = "\"completedSets\": 32";
   test_assert(fitsWith(one, one + ", \"audio\": \"a.wav\""));
+  const std::string both = ", \"audio\": {\"male\": \"m.wav\", \"female\": \"f.wav\"}";
+  test_assert(fitsWith(one, one + both));
   test_assert(!fitsWith(one, one + ", \"audio\": \"\""));
+  test_assert(!fitsWith(one, one + ", \"audio\": {\"male\": \"m.wav\"}"));
+  test_assert(!fitsWith(one, one + ", \"audio\": {\"male\": \"m.wav\", \"female\": null}"));
+  test_assert(!fitsWith(one, one + ", \"audio\": {\"male\": \"m.wav\", \"female\": \"\"}"));
+  test_assert(!fitsWith(one, one + ", \"audio\": 1"));
   test_assert(!fitsWith(one, one + ", \"soundEvents\": [\"p.VO_1_m_Play\", \"p.VO_1_f_Play\"]"));
+  // The sound objects' order, for a test.
+  test_assert(fitsWith(nodes, "{\"reverseSoundObjects\": true, \"nodes\": {"));
+  test_assert(!fitsWith(nodes, "{\"reverseSoundObjects\": 1, \"nodes\": {"));
   test_assert(!fitsWith("\"completedSets\": 33", "\"subtitle\": 15"));
   test_assert(!fitsWith("\"completedSets\": 33", "\"voTrack\": false"));
   test_assert(fitsWith("\"completedSets\": 33", "\"voTrack\": true"));

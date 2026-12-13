@@ -1,0 +1,53 @@
+{
+ "version": 2,
+ "conversations": {
+  "talishep_D.talishep_dlg": {
+   "nodes": {
+    "9002061": {
+     "audio": "../../build/baselines/tali-audio/shepard/tali1.wav"
+    },
+    "9002161": {
+     "audio": {
+      "male": "../../build/baselines/tali-audio/shepard/r1_m.wav",
+      "female": "../../build/baselines/tali-audio/shepard/r1_f.wav"
+     }
+    },
+    "9002162": {
+     "audio": {
+      "male": "../../build/baselines/tali-audio/shepard/r2_m.wav",
+      "female": "../../build/baselines/tali-audio/shepard/r2_f.wav"
+     }
+    },
+    "9002062": {
+     "audio": "../../build/baselines/tali-audio/shepard/tali3.wav"
+    },
+    "9002163": {
+     "audio": "../../build/baselines/tali-audio/shepard/shep4.wav"
+    },
+    "9002063": {
+     "audio": "../../build/baselines/tali-audio/shepard/tali5.wav"
+    },
+    "9002064": {
+     "audio": {
+      "male": "../../build/baselines/tali-audio/shepard/tali7_m.wav",
+      "female": "../../build/baselines/tali-audio/shepard/tali7_f.wav"
+     }
+    }
+   }
+  },
+  "talishepb_D.talishepb_dlg": {
+   "reverseSoundObjects": true,
+   "nodes": {
+    "9002071": {
+     "audio": "../../build/baselines/tali-audio/shepard/b1.wav"
+    },
+    "9002072": {
+     "audio": "../../build/baselines/tali-audio/shepard/b2.wav"
+    },
+    "9002073": {
+     "audio": "../../build/baselines/tali-audio/shepard/b3.wav"
+    }
+   }
+  }
+ }
+}

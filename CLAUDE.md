@@ -53,9 +53,11 @@ It owns writing mods (the user's decisions, 2026-11-24 and 2026-11-25):
 
 Until each writer exists, `me-gamedata-export`'s builders do that job.
 
-- **Current plan:** `docs/plans/2026-11-30-voice-audio.md`: spoken audio for lines, from
-  a WAV or WEM, by vanilla's sound-object route, with no lip sync yet (the user's order,
-  2026-11-30).
+- **Current plan:** `docs/plans/2026-12-13-shepard-audio.md`: Shepard's spoken lines,
+  with a male and a female recording, then audio in the study's graph (version 4).
+- **Done:** `docs/plans/2026-11-30-voice-audio.md`: spoken audio for entries, from a WAV
+  or WEM, by vanilla's sound-object route, with no lip sync yet (the user's order,
+  2026-11-30). Played in game.
 - **Done:** `docs/plans/2026-11-30-voice-camera.md`: a default stage camera for voice
   lines, from vanilla's own shots on the start, which need `stage: copy` (the user's
   request, 2026-11-30). Played in game.

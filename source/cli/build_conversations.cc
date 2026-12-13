@@ -140,6 +140,7 @@ Result<BuiltLevel> buildLevel(const Args &args, const app::GraphLevel &graph,
   // The level's AFC: every new line's WEM, named after the first conversation with one.
   std::vector<uint8_t> afc;
   std::string afcName;
+  std::map<int32_t, std::string> voiced;
   UE3_TRY_ASSIGN(out.voices, app::levelVoices(graph, host.package, schemas, probe));
   if (!out.voices.empty()) {
     auto voiceEdits = app::writeVoiceActors(out.voices, work, schemas);
@@ -175,6 +176,9 @@ Result<BuiltLevel> buildLevel(const Args &args, const app::GraphLevel &graph,
     for (int32_t id : (probed ? *probed : plain).externalText) {
       c.probed.push_back("string " + std::to_string(id) + ": external");
     }
+    if (probed && probed->reverseSoundObjects) {
+      c.probed.push_back("reverseSoundObjects");
+    }
     // Voice lines' cameras go to the writer and the check as if probed.
     UE3_TRY_ASSIGN(c.cameras, app::voiceCameras(spec, host.package, t->second.package,
                                                 schemas, probed));
@@ -189,9 +193,18 @@ Result<BuiltLevel> buildLevel(const Args &args, const app::GraphLevel &graph,
     }
     c.audio.lines = std::move(lines).value();
     for (app::LineAudio &l : c.audio.lines) {
+      // Two banks loaded together mustn't have one event id.
+      if (auto [at, added] = voiced.emplace(l.strRef, c.name); !added) {
+        return Error(c.name + " node " + std::to_string(l.node) + " voices string " +
+                     std::to_string(l.strRef) + ", which " + at->second + " voices too");
+      }
       afcName = afcName.empty() ? spec.package + "_VO_Int" : afcName;
-      l.offset = uint32_t(afc.size());
-      afc.insert(afc.end(), l.wem.begin(), l.wem.end());
+      for (app::Recording *rec : {&l.male, l.female ? &*l.female : nullptr}) {
+        if (rec) {
+          rec->offset = uint32_t(afc.size());
+          afc.insert(afc.end(), rec->wem.begin(), rec->wem.end());
+        }
+      }
     }
     c.audio.afc = afcName;
     app::ConversationSpec timed = app::withAudioLengths(spec, c.audio.lines);
@@ -277,8 +290,10 @@ Result<BuiltLevel> buildLevel(const Args &args, const app::GraphLevel &graph,
   // Each line's audio, through the bank to its bytes in the AFC as written.
   for (size_t i = 0; i < graph.conversations.size(); i++) {
     BuiltConversation &c = out.conversations[i];
+    const app::ConversationSpec &spec = graph.conversations[i];
     UE3_TRY_ASSIGN(std::vector<std::string> p,
-                   app::checkAudio(graph.conversations[i], c.audio, back, schemas, afc));
+                   app::checkAudio(spec, c.audio, back,
+                                   templates.at(spec.templatePackage).package, schemas, afc));
     c.problems.insert(c.problems.end(), p.begin(), p.end());
   }
 
@@ -396,10 +411,16 @@ int buildConversations(const Args &args)
         for (const app::LineAudio &l : c.audio.lines) {
           w.beginObject();
           w.key("node").integer(l.node);
-          w.key("seconds").number(l.seconds);
-          w.key("codec").string(l.info.plugin == ue3::wwise::kPcm ? "pcm" : "vorbis");
-          w.key("bytes").integer(int64_t(l.wem.size()));
-          w.key("offset").integer(int64_t(l.offset));
+          w.key("seconds").number(l.seconds());
+          for (int g = 0; g < (l.female ? 2 : 1); g++) {
+            const app::Recording &rec = l.of(g);
+            w.key(g ? "female" : "male").beginObject();
+            w.key("seconds").number(rec.info.seconds());
+            w.key("codec").string(rec.info.plugin == ue3::wwise::kPcm ? "pcm" : "vorbis");
+            w.key("bytes").integer(int64_t(rec.wem.size()));
+            w.key("offset").integer(int64_t(rec.offset));
+            w.endObject();
+          }
           w.endObject();
         }
         w.endArray();
