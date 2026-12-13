@@ -1,7 +1,8 @@
 # Spoken audio for custom lines
 
 **Status:** planned 2026-11-30, pressure-tested and revised the same day (see "Review").
-Steps 1 to 3 built and checked; the test level is waiting to be played.
+Steps 1 to 3 done; played in game 2026-12-13: melevel's audio plays, the vanilla control
+doesn't (see "Progress"). Step 4 waits for the study.
 
 ## Goal
 
@@ -121,14 +122,33 @@ each but the last is followed by an unvoiced Shepard line:
   (level `2bdee908347ce8e0`, AFC `741c3f26d1241dd0`); in `le3_graphs_check`. The bank
   holds the template's 14, 16 and mixer objects, our 8 sounds, and 8 action and event
   pairs. Vanilla's clip reads as 1.731 s, its event's length.
+- **Played,** 2026-12-13, in `taliaudio` (commit `529f8ce`) on `Save_0038`:
+    - Lines 2 to 6 played their audio and ended by themselves: vanilla audio through
+      melevel's bank and AFC, Wwise 2026 Vorbis, melevel's PCM, the unvoiced line, and
+      the voice speaker.
+    - Line 1, the control, was silent and waited for the player to skip it. Its events
+      are imports of `norhen_tali_relationship2_d_D.Audio.VO_599834_m/f_Play`, which
+      are exports of the engineering `_LOC_INT` packages; the host already imports that
+      package's conversation the same way. Not known whether the import resolves to
+      nothing or the event can't play (its bank not loaded). The wait itself is the
+      known one: a line with `bNonTextLine` false and no VO playing never ends
+      (`docs/debugging.md`).
+    - So the control says nothing against melevel's route, and an imported vanilla
+      event isn't a safe way to reuse a vanilla line. Line 2's way works: the WEM
+      copied into melevel's own bank and AFC.
+    - So the probe's `soundEvents` was removed (the user's decision, 2026-12-13), and
+      line 1 of `tali-audio` is now an unvoiced line with vanilla text.
 
 ## Open questions
 
-- Does the 2019 engine play PCM, or Wwise 2026's Vorbis?
-- Does a bank in a level package load, and when?
+- Answered by the play test: the 2019 engine plays PCM and Wwise 2026's Vorbis; a bank
+  in a level package loads; a voice speaker plays audio; a stale `uInMemoryMediaSize`
+  doesn't stop PCM.
 - Does a non-localised VO bank play like a localised one?
-- How the engine maps a node to its sound object.
+- How the engine maps a node to its sound object (by position or by name: the test
+  can't tell).
 - Can a conversation mix face sets and sound objects?
+- Why an imported vanilla event doesn't play.
 
 ## Review
 

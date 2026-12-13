@@ -139,14 +139,11 @@ void testRefusals()
   // A reply takes only completedSets.
   test_assert(!fitsWith("\"completedSets\": 33", "\"nonTextLine\": true"));
   test_assert(!fitsWith("\"completedSets\": 33", "\"audio\": \"a.wav\""));
-  // Audio: a file, or two events, not both.
+  // Audio is a file; vanilla's events can't be given (they played nothing in game).
   const std::string one = "\"completedSets\": 32";
   test_assert(fitsWith(one, one + ", \"audio\": \"a.wav\""));
-  test_assert(fitsWith(one, one + ", \"soundEvents\": [\"p.VO_1_m_Play\", \"p.VO_1_f_Play\"]"));
   test_assert(!fitsWith(one, one + ", \"audio\": \"\""));
-  test_assert(!fitsWith(one, one + ", \"soundEvents\": [\"p.VO_1_m_Play\"]"));
-  test_assert(!fitsWith(one, one + ", \"soundEvents\": \"p.VO_1_m_Play\""));
-  test_assert(!fitsWith(one, one + ", \"audio\": \"a.wav\", \"soundEvents\": [\"a\", \"b\"]"));
+  test_assert(!fitsWith(one, one + ", \"soundEvents\": [\"p.VO_1_m_Play\", \"p.VO_1_f_Play\"]"));
   test_assert(!fitsWith("\"completedSets\": 33", "\"subtitle\": 15"));
   test_assert(!fitsWith("\"completedSets\": 33", "\"voTrack\": false"));
   test_assert(fitsWith("\"completedSets\": 33", "\"voTrack\": true"));

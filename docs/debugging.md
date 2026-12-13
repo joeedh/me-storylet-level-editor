@@ -38,6 +38,19 @@ took real effort to find, or when you learn a diagnostic technique worth reusing
   track is what shows the text.
 - **How to spot it next time:** a line that waits, with its Completed bool set on time.
 
+### A voiced line is silent and never ends
+
+- **Symptom:** a line in a conversation with sound objects shows its text, plays no
+  audio, and stays until the player skips it.
+- **Cause:** its sound objects didn't play, and a line with `bNonTextLine` false waits
+  for its VO (as in the entry above). Seen with sound objects imported from a vanilla
+  `_LOC_INT` package (`plans/2026-11-30-voice-audio.md`, line 1 of the play test); why
+  the import doesn't play isn't known.
+- **Fix:** put the audio in melevel's own bank and AFC, from a WEM cut from vanilla's
+  AFC. The probe's `soundEvents`, which imported vanilla events, was removed.
+- **How to spot it next time:** look at the conversation's sound objects in a dump: an
+  import there (a negative index) is the case above.
+
 ### A name with two numbers loses one
 
 - **Symptom:** a stage camera written as `cam2_1_0` read back as `cam2_0`. The check

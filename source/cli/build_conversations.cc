@@ -183,17 +183,15 @@ Result<BuiltLevel> buildLevel(const Args &args, const app::GraphLevel &graph,
       probed = &withCameras;
     }
     // Lines with audio: their lengths, and not non-text lines, as if probed.
-    auto lines = app::readLineAudio(spec, probed, probeFolder, t->second.package, schemas);
+    auto lines = app::readLineAudio(spec, probed, probeFolder);
     if (!lines.ok()) {
       return Error(lines.error().message()).within(c.name);
     }
     c.audio.lines = std::move(lines).value();
     for (app::LineAudio &l : c.audio.lines) {
-      if (l.events.empty()) {
-        afcName = afcName.empty() ? spec.package + "_VO_Int" : afcName;
-        l.offset = uint32_t(afc.size());
-        afc.insert(afc.end(), l.wem.begin(), l.wem.end());
-      }
+      afcName = afcName.empty() ? spec.package + "_VO_Int" : afcName;
+      l.offset = uint32_t(afc.size());
+      afc.insert(afc.end(), l.wem.begin(), l.wem.end());
     }
     c.audio.afc = afcName;
     app::ConversationSpec timed = app::withAudioLengths(spec, c.audio.lines);
@@ -399,14 +397,9 @@ int buildConversations(const Args &args)
           w.beginObject();
           w.key("node").integer(l.node);
           w.key("seconds").number(l.seconds);
-          if (l.events.empty()) {
-            w.key("codec").string(l.info.plugin == ue3::wwise::kPcm ? "pcm" : "vorbis");
-            w.key("bytes").integer(int64_t(l.wem.size()));
-            w.key("offset").integer(int64_t(l.offset));
-          }
-          else {
-            writeStrings(w, "events", l.events);
-          }
+          w.key("codec").string(l.info.plugin == ue3::wwise::kPcm ? "pcm" : "vorbis");
+          w.key("bytes").integer(int64_t(l.wem.size()));
+          w.key("offset").integer(int64_t(l.offset));
           w.endObject();
         }
         w.endArray();

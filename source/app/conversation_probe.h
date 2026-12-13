@@ -36,9 +36,9 @@
  *  - `switchCamera` (entries and replies): a stage camera's name, keyed at 0 on a
  *    `BioEvtSysTrackSwitchCamera` track in the node's "Conversation" group;
  *  - `audio` (entries): the line's spoken audio, a WAV of 16-bit mono PCM or a WEM,
- *    relative to the probe file (`app/voice_audio.h`);
- *  - `soundEvents` (entries): vanilla's male and female events to play, by path, in
- *    place of `audio`.
+ *    relative to the probe file (`app/voice_audio.h`). A vanilla line's audio is reused
+ *    by cutting its WEM from the game's AFC: importing vanilla's events left the line
+ *    silent in game (`docs/debugging.md`).
  */
 namespace melevel::app {
 
@@ -49,7 +49,6 @@ struct NodeProbe {
   std::optional<int32_t> completedSets;
   std::optional<std::string> switchCamera;
   std::optional<std::string> audio;
-  std::vector<std::string> soundEvents;
 
   /** The settings that differ from a plain build, as `key=value`, for reports. */
   std::vector<std::string> describe() const;

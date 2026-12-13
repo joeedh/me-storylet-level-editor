@@ -222,60 +222,44 @@ std::string audioBankName(const ConversationSpec &spec) { return spec.name + "_v
 
 Result<std::vector<LineAudio>> readLineAudio(const ConversationSpec &spec,
                                              const ConversationProbe *probe,
-                                             const std::filesystem::path &probeFolder,
-                                             const Package &templatePackage, Schemas &schemas)
+                                             const std::filesystem::path &probeFolder)
 {
   std::vector<LineAudio> out;
   std::set<int32_t> strRefs;
-  ExportReader r(templatePackage, schemas);
   for (const EntrySpec &e : spec.entries) {
     const NodeProbe &n = probeOf(probe, e.id);
-    if (e.silent || (!n.audio && n.soundEvents.empty())) {
+    if (e.silent || !n.audio) {
       continue;
     }
     LineAudio l;
     l.node = e.id;
     l.strRef = e.text;
     std::string what = "node " + std::to_string(e.id);
-    if (n.audio) {
-      std::filesystem::path file = probeFolder / std::filesystem::path(*n.audio);
-      UE3_TRY_ASSIGN(std::vector<uint8_t> bytes, readFile(file));
-      std::string ext = lowerAscii(file.extension().string());
-      if (ext == ".wav") {
-        auto pcm = ww::readWav(bytes);
-        if (!pcm.ok()) {
-          return Error(pcm.error().message()).within(what);
-        }
-        UE3_TRY_ASSIGN(l.wem, ww::pcmWem(pcm.value()));
+    std::filesystem::path file = probeFolder / std::filesystem::path(*n.audio);
+    UE3_TRY_ASSIGN(std::vector<uint8_t> bytes, readFile(file));
+    std::string ext = lowerAscii(file.extension().string());
+    if (ext == ".wav") {
+      auto pcm = ww::readWav(bytes);
+      if (!pcm.ok()) {
+        return Error(pcm.error().message()).within(what);
       }
-      else if (ext == ".wem") {
-        UE3_TRY_ASSIGN(l.wem, ww::withoutHash(bytes));
-      }
-      else {
-        return Error(what + "'s audio is neither a .wav nor a .wem");
-      }
-      auto info = ww::readWem(l.wem);
-      if (!info.ok()) {
-        return Error(info.error().message()).within(what);
-      }
-      l.info = info.value();
-      l.seconds = l.info.seconds();
-      if (!strRefs.insert(e.text).second) {
-        return Error(what + " shows string " + std::to_string(e.text) +
-                     " as another line with audio does; each needs its own events");
-      }
+      UE3_TRY_ASSIGN(l.wem, ww::pcmWem(pcm.value()));
+    }
+    else if (ext == ".wem") {
+      UE3_TRY_ASSIGN(l.wem, ww::withoutHash(bytes));
     }
     else {
-      l.events = n.soundEvents;
-      for (const std::string &path : l.events) {
-        ObjectIndex ev = exportAt(templatePackage, path, "WwiseEvent");
-        const Property *d = ev ? r.find(ev, "DurationSeconds") : nullptr;
-        if (!d) {
-          return Error(what + ": the template package has no event " + path +
-                       " with a length");
-        }
-        l.seconds = std::max(l.seconds, double(d->value.f));
-      }
+      return Error(what + "'s audio is neither a .wav nor a .wem");
+    }
+    auto info = ww::readWem(l.wem);
+    if (!info.ok()) {
+      return Error(info.error().message()).within(what);
+    }
+    l.info = info.value();
+    l.seconds = l.info.seconds();
+    if (!strRefs.insert(e.text).second) {
+      return Error(what + " shows string " + std::to_string(e.text) +
+                   " as another line with audio does; each needs its own events");
     }
     out.push_back(std::move(l));
   }
@@ -313,18 +297,12 @@ writeAudio(kismet::KismetBuilder &k, const ConversationSpec &spec,
 {
   PackageBuilder &b = k.package();
   std::vector<std::pair<ObjectIndex, ObjectIndex>> out(audio.lines.size());
-  std::vector<const LineAudio *> fresh;
-  for (size_t i = 0; i < audio.lines.size(); i++) {
-    const LineAudio &l = audio.lines[i];
-    if (l.events.empty()) {
-      fresh.push_back(&l);
-      continue;
-    }
-    UE3_TRY_ASSIGN(out[i].first, k.importPath(l.events[0], "WwiseEvent", "WwiseAudio"));
-    UE3_TRY_ASSIGN(out[i].second, k.importPath(l.events[1], "WwiseEvent", "WwiseAudio"));
-  }
-  if (fresh.empty()) {
+  if (audio.lines.empty()) {
     return out;
+  }
+  std::vector<const LineAudio *> fresh;
+  for (const LineAudio &l : audio.lines) {
+    fresh.push_back(&l);
   }
 
   ExportReader r(templatePackage, k.schemas());
@@ -366,9 +344,6 @@ writeAudio(kismet::KismetBuilder &k, const ConversationSpec &spec,
   }
   for (size_t i = 0; i < audio.lines.size(); i++) {
     const LineAudio &l = audio.lines[i];
-    if (!l.events.empty()) {
-      continue;
-    }
     ObjectIndex ev[2];
     const char genders[2] = {'m', 'f'};
     for (int g = 0; g < 2; g++) {
@@ -448,11 +423,6 @@ Result<std::vector<std::string>> checkAudio(const ConversationSpec &spec,
     for (int g = 0; g < 2; g++) {
       std::string gw = what + (g ? " (female)" : " (male)");
       ObjectIndex ev = (g ? female : male)->value.items[i].i;
-      if (!l.events.empty()) {
-        expect(ev < 0 && lowerAscii(level.objectPath(ev)) == lowerAscii(l.events[size_t(g)]),
-               gw + ": not the vanilla event given");
-        continue;
-      }
       std::string name = eventName(l.strRef, g ? 'f' : 'm');
       expect(ev > 0 && level.objectPath(ev) == spec.package + ".Audio." + name,
              gw + ": the event isn't " + name);

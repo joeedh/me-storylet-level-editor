@@ -28,9 +28,9 @@
  *  - per line a `WwiseStream`, its WEM in the level's AFC, and the events
  *    `VO_<string id>_m_Play` and `_f_Play`, each listing all of the bank's streams.
  *
- * Event and bank ids are their names' Wwise ids. A line can instead play vanilla's events,
- * imported (`soundEvents`). Its length is the audio's plus 0.55 s, and it isn't a non-text
- * line, since it has VO.
+ * Event and bank ids are their names' Wwise ids. A line's length is its audio's plus
+ * 0.55 s, and it isn't a non-text line, since it has VO. Vanilla's events aren't imported:
+ * in game, a line playing imported events was silent (`docs/debugging.md`).
  */
 namespace melevel::app {
 
@@ -41,18 +41,16 @@ constexpr double kAudioTail = 0.55;
 struct LineAudio {
   int32_t node = 0;
   int32_t strRef = 0;
-  /** New audio: the WEM, and its header. */
+  /** The WEM, and its header. */
   std::vector<uint8_t> wem;
   ue3::wwise::WemInfo info;
-  /** Or vanilla's events (male, female), imported. */
-  std::vector<std::string> events;
   /** The audio's length. */
   double seconds = 0;
   /** Where `wem` is in the AFC, set when the level's AFC is laid out. */
   uint32_t offset = 0;
 };
 
-/** A conversation's audio, and the AFC its new lines' WEMs are in. */
+/** A conversation's audio, and the AFC its lines' WEMs are in. */
 struct ConversationAudio {
   std::vector<LineAudio> lines;
   /** The AFC's name, without `.afc`: what each stream's `Filename` says. */
@@ -62,14 +60,11 @@ struct ConversationAudio {
 
 /**
  * The probe's audio for `spec`'s entries: WAVs written as PCM WEMs, WEMs as they are
- * (less Wwise 2026's `hash` chunk), and vanilla events' lengths from the template package.
- * Files are relative to `probeFolder`.
+ * (less Wwise 2026's `hash` chunk). Files are relative to `probeFolder`.
  */
 ue3::Result<std::vector<LineAudio>> readLineAudio(const ConversationSpec &spec,
                                                   const ConversationProbe *probe,
-                                                  const std::filesystem::path &probeFolder,
-                                                  const ue3::Package &templatePackage,
-                                                  ue3::Schemas &schemas);
+                                                  const std::filesystem::path &probeFolder);
 
 /** `spec` with each line's length its audio's plus `kAudioTail`. */
 ConversationSpec withAudioLengths(const ConversationSpec &spec,
